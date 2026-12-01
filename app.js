@@ -7,7 +7,13 @@ const $ = id => document.getElementById(id);
 let S = { cur: 0, tgt: 0, gain: 20, loss: 18, w: 0, l: 0, history: [] };
 try { Object.assign(S, JSON.parse(localStorage.getItem(KEY)) || {}); } catch {}
 
-const save = () => localStorage.setItem(KEY, JSON.stringify(S));
+// Κάθε queue (solo/flex) έχει δικά του rank, στόχο, LP, W/L, ιστορικό και roster
+const QUEUES = { solo: "Solo/Duo", flex: "Flex 5v5" };
+const QFIELDS = ["cur", "tgt", "gain", "loss", "w", "l", "history", "start", "rw", "rl", "roster"];
+if (!QUEUES[S.q]) S.q = "solo";
+S.queues = S.queues || {};
+function stash() { S.queues[S.q] = Object.fromEntries(QFIELDS.map(k => [k, S[k]])); }
+const save = () => { stash(); localStorage.setItem(KEY, JSON.stringify(S)); };
 
 // Συνολικά LP -> {tier, div, lp}
 function fromTotal(t) {
@@ -128,8 +134,8 @@ render();
 const LANES = [["top", "Top"], ["jungle", "Jungle"], ["mid", "Mid"], ["adc", "ADC"], ["support", "Support"]];
 const MAX_PICKS = 3;
 let CHAMPS = []; // {id, name} από champions/champions.json
-S.roster = S.roster || {};
-LANES.forEach(([k]) => S.roster[k] = S.roster[k] || []);
+const fixRoster = r => { r = r || {}; LANES.forEach(([k]) => r[k] = r[k] || []); return r; };
+S.roster = fixRoster(S.roster);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const champName = id => (CHAMPS.find(c => c.id === id) || {}).name || id;
 const pct = (w, l) => w + l ? Math.round(w / (w + l) * 100) + "%" : "-";
@@ -205,3 +211,14 @@ $("roster").addEventListener("error", e => {
   renderRoster();
 })();
 renderRoster();
+
+// ---- Queue switch ----
+$("queue").value = S.q;
+$("queue").addEventListener("change", e => {
+  stash();
+  S.q = e.target.value;
+  const d = { cur: 0, tgt: 0, gain: 20, loss: 18, w: 0, l: 0, history: [], start: null, rw: 0, rl: 0, roster: null };
+  Object.assign(S, d, S.queues[S.q] || {});
+  S.roster = fixRoster(S.roster);
+  render(); renderRoster();
+});

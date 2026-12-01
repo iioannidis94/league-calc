@@ -7,6 +7,7 @@
 - Wins/losses που χρειάζονται ανά winrate, με βάση τα LP ανά win/loss που βάζεις.
 - Κουμπιά +Win / +Loss / Undo με progress bar.
 - Wins/losses σεζόν, winrate και πρόχειρη εκτίμηση MMR.
+- Επιλογή queue (Solo/Duo ή Flex): κάθε queue έχει ξεχωριστό rank, στόχο, LP, W/L, ιστορικό και roster.
 
 ## Roster champions
 Έως 3 picks ανά lane (Top/Jungle/Mid/ADC/Support), με εικόνα και W/L + winrate ανά champion (+1 Win / +1 Loss / Undo).
