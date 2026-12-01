@@ -142,7 +142,7 @@ function renderRoster() {
     const cards = picks.map((p, i) => `
       <div class="pick">
         <button class="x" data-a="rm" data-k="${k}" data-i="${i}" title="Αφαίρεση">✕</button>
-        <img src="champions/img/${esc(p.id)}.png" alt="" onerror="this.style.visibility='hidden'">
+        <img src="champions/img/${esc(p.id)}.png" data-id="${esc(p.id)}" alt="">
         <b>${esc(champName(p.id))}</b>
         <div><span style="color:var(--win)">${p.w}W</span> / <span style="color:var(--loss)">${p.l}L</span> · <b>${pct(p.w, p.l)}</b></div>
         <div class="btns">
@@ -164,7 +164,7 @@ $("roster").addEventListener("click", e => {
   if (a === "add") {
     const v = $("roster").querySelector(`input[data-in="${k}"]`).value.trim().toLowerCase();
     const c = CHAMPS.find(c => c.name.toLowerCase() === v || c.id.toLowerCase() === v);
-    if (!c) return alert(CHAMPS.length ? "Δεν βρέθηκε champion" : "Λείπει το champions/champions.json — τρέξε scripts/fetch-champions.mjs");
+    if (!c) return alert(CHAMPS.length ? "Δεν βρέθηκε champion" : "Η λίστα champions δεν φορτώθηκε (χρειάζεται internet ή champions/champions.json)");
     if (picks.some(p => p.id === c.id) || picks.length >= MAX_PICKS) return;
     picks.push({ id: c.id, w: 0, l: 0, log: "" });
   } else if (a === "rm") {
@@ -182,5 +182,26 @@ $("roster").addEventListener("click", e => {
 });
 $("syncRank").addEventListener("change", e => { S.syncRank = e.target.checked; save(); });
 
-fetch("champions/champions.json").then(r => r.ok ? r.json() : []).catch(() => []).then(list => { CHAMPS = list; renderRoster(); });
+// Αν λείπουν τα τοπικά αρχεία, παίρνουμε λίστα/εικόνες απευθείας από το Data Dragon της Riot (χωρίς key)
+const DD = "https://ddragon.leagueoflegends.com";
+let DD_VER = null;
+$("roster").addEventListener("error", e => {
+  const img = e.target;
+  if (img.tagName !== "IMG" || img.dataset.dd) return;
+  img.dataset.dd = 1;
+  if (DD_VER) img.src = `${DD}/cdn/${DD_VER}/img/champion/${img.dataset.id}.png`;
+  else img.style.visibility = "hidden";
+}, true);
+
+(async () => {
+  try { DD_VER = (await (await fetch(`${DD}/api/versions.json`)).json())[0]; } catch {}
+  try { const r = await fetch("champions/champions.json"); if (r.ok) CHAMPS = await r.json(); } catch {}
+  if (!CHAMPS.length && DD_VER) {
+    try {
+      const d = (await (await fetch(`${DD}/cdn/${DD_VER}/data/en_US/champion.json`)).json()).data;
+      CHAMPS = Object.values(d).map(c => ({ id: c.id, name: c.name })).sort((a, b) => a.name.localeCompare(b.name));
+    } catch {}
+  }
+  renderRoster();
+})();
 renderRoster();
