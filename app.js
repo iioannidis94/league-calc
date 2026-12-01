@@ -150,7 +150,10 @@ function renderRoster() {
         <button class="x" data-a="rm" data-k="${k}" data-i="${i}" title="Αφαίρεση">✕</button>
         <img src="champions/img/${esc(p.id)}.png" data-id="${esc(p.id)}" alt="">
         <b>${esc(champName(p.id))}</b>
-        <div><span style="color:var(--win)">${p.w}W</span> / <span style="color:var(--loss)">${p.l}L</span> · <b>${pct(p.w, p.l)}</b></div>
+        <div class="wl">
+          <input type="number" min="0" value="${p.w}" data-f="w" data-k="${k}" data-i="${i}" title="Wins" style="color:var(--win)"> /
+          <input type="number" min="0" value="${p.l}" data-f="l" data-k="${k}" data-i="${i}" title="Losses" style="color:var(--loss)"> · <b>${pct(p.w, p.l)}</b>
+        </div>
         <div class="btns">
           <button class="win" data-a="w" data-k="${k}" data-i="${i}">+1 Win</button>
           <button class="loss" data-a="l" data-k="${k}" data-i="${i}">+1 Loss</button>
@@ -184,6 +187,15 @@ $("roster").addEventListener("click", e => {
     if (!last) return;
     picks[i][last]--; picks[i].log = picks[i].log.slice(0, -1);
   }
+  save(); renderRoster();
+});
+// Χειροκίνητη εισαγωγή W/L (π.χ. για υπάρχοντα games). Δεν αγγίζει το rank
+$("roster").addEventListener("change", e => {
+  const f = e.target.dataset.f;
+  if (!f) return;
+  const p = S.roster[e.target.dataset.k][+e.target.dataset.i];
+  p[f] = Math.max(0, Math.floor(+e.target.value) || 0);
+  p.log = "";
   save(); renderRoster();
 });
 $("syncRank").addEventListener("change", e => { S.syncRank = e.target.checked; save(); });
