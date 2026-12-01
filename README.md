@@ -8,6 +8,18 @@
 - Κουμπιά +Win / +Loss / Undo με progress bar.
 - Wins/losses σεζόν, winrate και πρόχειρη εκτίμηση MMR.
 
+## Roster champions
+Έως 3 picks ανά lane (Top/Jungle/Mid/ADC/Support), με εικόνα και W/L + winrate ανά champion (+1 Win / +1 Loss / Undo).
+Το checkbox «ενημερώνει και το rank» περνάει το win/loss και στον υπολογιστή (το Undo του champion δεν αναιρεί το rank).
+
+Οι εικόνες δεν είναι στο repo από την αρχή. Κατέβασέ τες μία φορά από το Data Dragon της Riot (δεν θέλει key):
+
+```
+node scripts/fetch-champions.mjs
+```
+
+Δημιουργεί `champions/champions.json` και `champions/img/<Champion>.png`. Κάνε commit τον φάκελο `champions/`. Χρειάζεται server (GitHub Pages ή π.χ. `npx serve`), όχι άνοιγμα του αρχείου με διπλό κλικ.
+
 ## Πλάνο βελτίωσης
 
 ### 1. Πιο ακριβής εκτίμηση MMR

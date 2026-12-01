@@ -123,3 +123,64 @@ $("undo").onclick = () => {
 $("reset").onclick = () => { S.w = S.l = 0; S.history = []; S.start = S.cur; render(); };
 
 render();
+
+// ---- Roster ----
+const LANES = [["top", "Top"], ["jungle", "Jungle"], ["mid", "Mid"], ["adc", "ADC"], ["support", "Support"]];
+const MAX_PICKS = 3;
+let CHAMPS = []; // {id, name} από champions/champions.json
+S.roster = S.roster || {};
+LANES.forEach(([k]) => S.roster[k] = S.roster[k] || []);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const champName = id => (CHAMPS.find(c => c.id === id) || {}).name || id;
+const pct = (w, l) => w + l ? Math.round(w / (w + l) * 100) + "%" : "-";
+
+function renderRoster() {
+  $("syncRank").checked = S.syncRank !== false;
+  $("roster").innerHTML = LANES.map(([k, n]) => {
+    const picks = S.roster[k];
+    const tw = picks.reduce((a, p) => a + p.w, 0), tl = picks.reduce((a, p) => a + p.l, 0);
+    const cards = picks.map((p, i) => `
+      <div class="pick">
+        <button class="x" data-a="rm" data-k="${k}" data-i="${i}" title="Αφαίρεση">✕</button>
+        <img src="champions/img/${esc(p.id)}.png" alt="" onerror="this.style.visibility='hidden'">
+        <b>${esc(champName(p.id))}</b>
+        <div><span style="color:var(--win)">${p.w}W</span> / <span style="color:var(--loss)">${p.l}L</span> · <b>${pct(p.w, p.l)}</b></div>
+        <div class="btns">
+          <button class="win" data-a="w" data-k="${k}" data-i="${i}">+1 Win</button>
+          <button class="loss" data-a="l" data-k="${k}" data-i="${i}">+1 Loss</button>
+          <button class="ghost" data-a="u" data-k="${k}" data-i="${i}">Undo</button>
+        </div>
+      </div>`).join("");
+    const add = picks.length < MAX_PICKS
+      ? `<div class="addpick"><input list="champList" placeholder="Champion…" data-in="${k}"><button class="ghost" data-a="add" data-k="${k}">Πρόσθεσε</button></div>` : "";
+    return `<div class="lane"><h3>${n} <small>${picks.length}/${MAX_PICKS} · ${tw}W / ${tl}L · ${pct(tw, tl)}</small></h3><div class="picks">${cards}</div>${add}</div>`;
+  }).join("") + `<datalist id="champList">${CHAMPS.map(c => `<option value="${esc(c.name)}">`).join("")}</datalist>`;
+}
+
+$("roster").addEventListener("click", e => {
+  const b = e.target.closest("button[data-a]");
+  if (!b) return;
+  const { a, k } = b.dataset, picks = S.roster[k], i = +b.dataset.i;
+  if (a === "add") {
+    const v = $("roster").querySelector(`input[data-in="${k}"]`).value.trim().toLowerCase();
+    const c = CHAMPS.find(c => c.name.toLowerCase() === v || c.id.toLowerCase() === v);
+    if (!c) return alert(CHAMPS.length ? "Δεν βρέθηκε champion" : "Λείπει το champions/champions.json — τρέξε scripts/fetch-champions.mjs");
+    if (picks.some(p => p.id === c.id) || picks.length >= MAX_PICKS) return;
+    picks.push({ id: c.id, w: 0, l: 0, log: "" });
+  } else if (a === "rm") {
+    if (!confirm(`Αφαίρεση ${champName(picks[i].id)};`)) return;
+    picks.splice(i, 1);
+  } else if (a === "w" || a === "l") {
+    picks[i][a]++; picks[i].log += a;
+    if (S.syncRank !== false) { game(a === "w"); renderRoster(); return; }
+  } else if (a === "u") {
+    const last = picks[i].log.slice(-1);
+    if (!last) return;
+    picks[i][last]--; picks[i].log = picks[i].log.slice(0, -1);
+  }
+  save(); renderRoster();
+});
+$("syncRank").addEventListener("change", e => { S.syncRank = e.target.checked; save(); });
+
+fetch("champions/champions.json").then(r => r.ok ? r.json() : []).catch(() => []).then(list => { CHAMPS = list; renderRoster(); });
+renderRoster();

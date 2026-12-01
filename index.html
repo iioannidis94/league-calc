@@ -26,6 +26,13 @@
   </section>
 
   <section class="card">
+    <h2>Roster (3 picks ανά lane)</h2>
+    <label class="sync"><input type="checkbox" id="syncRank" checked> Το +Win/+Loss του champion ενημερώνει και το rank</label>
+    <div id="roster"></div>
+    <p><small>Οι εικόνες/λίστα champions βρίσκονται στον φάκελο <code>champions/</code>. Τρέξε <code>node scripts/fetch-champions.mjs</code> για να τα κατεβάσεις (βλ. README).</small></p>
+  </section>
+
+  <section class="card">
     <h2>Τωρινό rank</h2>
     <div class="row">
       <label>Tier <select id="curTier"></select></label>
