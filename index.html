@@ -1,1 +1,72 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LoL Rank Calculator</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <h1>LoL Rank Calculator</h1>
 
+  <section class="card">
+    <h2>Τωρινό rank</h2>
+    <div class="row">
+      <label>Tier <select id="curTier"></select></label>
+      <label>Division <select id="curDiv"></select></label>
+      <label>LP <input id="curLp" type="number" min="0" value="0"></label>
+    </div>
+    <p><small>Αν αλλάξεις το rank/LP χειροκίνητα, αλλάζει η αφετηρία. Τα +Win/+Loss το ενημερώνουν αυτόματα.</small></p>
+  </section>
+
+  <section class="card">
+    <h2>Στόχος</h2>
+    <div class="row">
+      <label>Tier <select id="tgtTier"></select></label>
+      <label>Division <select id="tgtDiv"></select></label>
+      <label>LP <input id="tgtLp" type="number" min="0" value="0"></label>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>LP ανά game (βάλε τα δικά σου)</h2>
+    <div class="row">
+      <label>LP ανά Win <input id="gain" type="number" min="1" value="20"></label>
+      <label>LP ανά Loss <input id="lossLp" type="number" min="1" value="18"></label>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Progress</h2>
+    <div class="row">
+      <button class="win" id="addWin">+1 Win</button>
+      <button class="loss" id="addLoss">+1 Loss</button>
+      <button class="ghost" id="undo">Undo</button>
+      <button class="ghost" id="reset">Reset counters</button>
+    </div>
+    <div class="grid" style="margin-top:14px">
+      <div class="stat"><span>Τωρινό</span><div class="big" id="curLabel"></div></div>
+      <div class="stat"><span>Στόχος</span><div class="big" id="tgtLabel"></div></div>
+      <div class="stat"><span>Wins / Losses (session)</span><div class="big"><span style="display:inline;color:var(--win)" id="w">0</span> / <span style="display:inline;color:var(--loss)" id="l">0</span></div></div>
+    </div>
+    <div class="bar"><div id="bar"></div></div>
+    <div class="grid">
+      <div class="stat"><span>LP που απομένουν</span><div class="big" id="remain">-</div></div>
+      <div class="stat"><span>Wins χωρίς κανένα loss</span><div class="big" id="winsOnly">-</div></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Wins που χρειάζεσαι ανά winrate</h2>
+    <table>
+      <thead><tr><th>Winrate</th><th>LP/game</th><th>Games</th><th>Wins</th><th>Losses</th></tr></thead>
+      <tbody id="tbl"></tbody>
+    </table>
+    <p><small>Προσέγγιση: 100 LP ανά division, χωρίς promo series / demotion shields. Master+ = συνεχόμενα LP πάνω από 2800.</small></p>
+  </section>
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>
