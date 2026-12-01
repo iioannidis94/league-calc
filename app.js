@@ -107,3 +107,29 @@ $("undo").onclick = () => {
 $("reset").onclick = () => { S.w = S.l = 0; S.history = []; S.start = S.cur; render(); };
 
 render();
+
+// ---- Riot data (μέσω proxy worker) ----
+const PROXY = "https://league-calc-proxy.YOUR-SUBDOMAIN.workers.dev"; // άλλαξέ το μετά το deploy
+$("fetchBtn").onclick = async () => {
+  const st = $("pStatus");
+  st.textContent = "Φόρτωση…";
+  try {
+    const q = new URLSearchParams({ name: $("pName").value.trim(), tag: $("pTag").value.trim(), platform: $("pPlat").value });
+    const r = await fetch(`${PROXY}/?${q}`);
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || r.status);
+    if (d.rank) {
+      S.cur = toTotal(d.rank.tier, d.rank.div, d.rank.lp);
+      S.start = S.cur;
+      if (S.tgt <= S.cur) S.tgt = Math.min(S.cur + 400, 7 * 400);
+    }
+    const wr = d.recent.games ? Math.round(d.recent.wins / d.recent.games * 100) : 0;
+    st.textContent = `${d.player}: ${d.rank ? `${d.rank.tierName} ${d.rank.lp} LP, ${d.rank.wins}W/${d.rank.losses}L` : "Unranked"} · τελευταία ${d.recent.games} games: ${wr}% WR`;
+    $("champs").innerHTML = `<table><thead><tr><th>Champion</th><th>Games</th><th>Winrate</th><th>KDA</th></tr></thead><tbody>${
+      d.champions.map(c => `<tr><td>${c.champion}</td><td>${c.games}</td><td style="color:var(--${c.winrate >= .5 ? "win" : "loss"})">${Math.round(c.winrate * 100)}%</td><td>${c.kda.toFixed(2)}</td></tr>`).join("")
+    }</tbody></table>`;
+    render();
+  } catch (e) {
+    st.textContent = "Σφάλμα: " + e.message;
+  }
+};

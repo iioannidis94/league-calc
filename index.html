@@ -11,6 +11,18 @@
   <h1>LoL Rank Calculator</h1>
 
   <section class="card">
+    <h2>Riot προφίλ</h2>
+    <div class="row">
+      <label>Όνομα <input id="pName" value="bronziesHD"></label>
+      <label>Tag <input id="pTag" value="midif"></label>
+      <label>Server <select id="pPlat"><option value="eun1">EUNE</option><option value="euw1">EUW</option><option value="na1">NA</option></select></label>
+      <button id="fetchBtn">Φέρε δεδομένα</button>
+    </div>
+    <p><small id="pStatus">Τα τελευταία 20 ranked solo games. Χρειάζεται το proxy URL (βλ. <code>worker/</code>).</small></p>
+    <div id="champs"></div>
+  </section>
+
+  <section class="card">
     <h2>Τωρινό rank</h2>
     <div class="row">
       <label>Tier <select id="curTier"></select></label>
