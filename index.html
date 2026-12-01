@@ -19,6 +19,13 @@
       <button id="fetchBtn">Φέρε δεδομένα</button>
     </div>
     <p><small id="pStatus">Τα τελευταία 20 ranked solo games. Χρειάζεται το proxy URL (βλ. <code>worker/</code>).</small></p>
+    <div class="grid" style="margin-top:14px">
+      <div class="stat"><span>Ranked games (season)</span><div class="big" id="rGames">-</div></div>
+      <div class="stat"><span>Season winrate</span><div class="big" id="rWr">-</div></div>
+      <div class="stat"><span>Εκτιμώμενο MMR</span><div class="big" id="mmr">-</div></div>
+      <div class="stat"><span>Wins ώσπου MMR = rank</span><div class="big" id="mmrWins">-</div></div>
+    </div>
+    <p><small>Το Riot δεν δίνει το MMR. Εκτίμηση: LP τωρινό + (LP/Win − LP/Loss) × 20. Αν παίρνεις περισσότερα LP ανά win απ' όσα χάνεις, το MMR σου είναι πάνω από το rank. Για τα wins υποθέτω ότι κάθε win ανεβάζει το MMR ~25 LP-ισοδύναμα. Είναι πρόχειρη εκτίμηση.</small></p>
     <div id="champs"></div>
   </section>
 
