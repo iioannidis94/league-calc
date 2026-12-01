@@ -33,3 +33,5 @@ small { color:var(--mut); }
 .addpick { display:flex; gap:6px; }
 .addpick input { flex:1; min-width:0; }
 .pick .wl input { width:64px; min-width:0; padding:2px 4px; text-align:center; }
+.pick .wl { display:flex; gap:6px; justify-content:center; }
+.pick .wl label { font-size:.75rem; color:var(--mut); display:grid; gap:2px; }
