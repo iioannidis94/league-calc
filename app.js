@@ -58,6 +58,14 @@ function render() {
   $("curLabel").textContent = label(S.cur);
   $("tgtLabel").textContent = label(S.tgt);
 
+  const rg = (S.rw || 0) + (S.rl || 0);
+  $("rGames").textContent = rg ? `${rg} (${S.rw}W / ${S.rl}L)` : "-";
+  $("rWr").textContent = rg ? Math.round(S.rw / rg * 100) + "%" : "-";
+  const gap = (S.gain - S.loss) * 20; // MMR - rank, σε LP
+  $("mmr").textContent = label(Math.max(0, S.cur + gap));
+  const MMR_PER_WIN = 25;
+  $("mmrWins").textContent = gap >= 0 ? "Ήδη ίσο/πάνω" : MMR_PER_WIN > S.gain ? Math.ceil(-gap / (MMR_PER_WIN - S.gain)) : "∞";
+
   if (S.start == null) S.start = S.cur;
   const span = S.tgt - S.start;
   const pct = span <= 0 ? 100 : Math.min(100, Math.max(0, (S.cur - S.start) / span * 100));
@@ -119,6 +127,7 @@ $("fetchBtn").onclick = async () => {
     const d = await r.json();
     if (!r.ok) throw new Error(d.error || r.status);
     if (d.rank) {
+      S.rw = d.rank.wins; S.rl = d.rank.losses;
       S.cur = toTotal(d.rank.tier, d.rank.div, d.rank.lp);
       S.start = S.cur;
       if (S.tgt <= S.cur) S.tgt = Math.min(S.cur + 400, 7 * 400);
