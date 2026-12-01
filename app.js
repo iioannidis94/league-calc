@@ -58,6 +58,8 @@ function render() {
   $("curLabel").textContent = label(S.cur);
   $("tgtLabel").textContent = label(S.tgt);
 
+  $("rw").value = S.rw || 0;
+  $("rl").value = S.rl || 0;
   const rg = (S.rw || 0) + (S.rl || 0);
   $("rGames").textContent = rg ? `${rg} (${S.rw}W / ${S.rl}L)` : "-";
   $("rWr").textContent = rg ? Math.round(S.rw / rg * 100) + "%" : "-";
@@ -101,6 +103,12 @@ function onManualChange() {
 }
 ["curTier", "curDiv", "curLp", "tgtTier", "tgtDiv", "tgtLp", "gain", "lossLp"].forEach(id => $(id).addEventListener("change", onManualChange));
 
+["rw", "rl"].forEach(id => $(id).addEventListener("change", () => {
+  S.rw = Math.max(0, +$("rw").value || 0);
+  S.rl = Math.max(0, +$("rl").value || 0);
+  render();
+}));
+
 function game(win) {
   S.history.push({ cur: S.cur, w: S.w, l: S.l });
   if (win) { S.w++; S.cur += S.gain; } else { S.l++; S.cur = Math.max(0, S.cur - S.loss); }
@@ -115,30 +123,3 @@ $("undo").onclick = () => {
 $("reset").onclick = () => { S.w = S.l = 0; S.history = []; S.start = S.cur; render(); };
 
 render();
-
-// ---- Riot data (μέσω proxy worker) ----
-const PROXY = "https://league-calc-proxy.YOUR-SUBDOMAIN.workers.dev"; // άλλαξέ το μετά το deploy
-$("fetchBtn").onclick = async () => {
-  const st = $("pStatus");
-  st.textContent = "Φόρτωση…";
-  try {
-    const q = new URLSearchParams({ name: $("pName").value.trim(), tag: $("pTag").value.trim(), platform: $("pPlat").value });
-    const r = await fetch(`${PROXY}/?${q}`);
-    const d = await r.json();
-    if (!r.ok) throw new Error(d.error || r.status);
-    if (d.rank) {
-      S.rw = d.rank.wins; S.rl = d.rank.losses;
-      S.cur = toTotal(d.rank.tier, d.rank.div, d.rank.lp);
-      S.start = S.cur;
-      if (S.tgt <= S.cur) S.tgt = Math.min(S.cur + 400, 7 * 400);
-    }
-    const wr = d.recent.games ? Math.round(d.recent.wins / d.recent.games * 100) : 0;
-    st.textContent = `${d.player}: ${d.rank ? `${d.rank.tierName} ${d.rank.lp} LP, ${d.rank.wins}W/${d.rank.losses}L` : "Unranked"} · τελευταία ${d.recent.games} games: ${wr}% WR`;
-    $("champs").innerHTML = `<table><thead><tr><th>Champion</th><th>Games</th><th>Winrate</th><th>KDA</th></tr></thead><tbody>${
-      d.champions.map(c => `<tr><td>${c.champion}</td><td>${c.games}</td><td style="color:var(--${c.winrate >= .5 ? "win" : "loss"})">${Math.round(c.winrate * 100)}%</td><td>${c.kda.toFixed(2)}</td></tr>`).join("")
-    }</tbody></table>`;
-    render();
-  } catch (e) {
-    st.textContent = "Σφάλμα: " + e.message;
-  }
-};
