@@ -7,7 +7,13 @@ const $ = id => document.getElementById(id);
 let S = { cur: 0, tgt: 0, gain: 20, loss: 18, w: 0, l: 0, history: [] };
 try { Object.assign(S, JSON.parse(localStorage.getItem(KEY)) || {}); } catch {}
 
-const save = () => localStorage.setItem(KEY, JSON.stringify(S));
+// Κάθε queue (solo/flex) έχει δικά του rank, στόχο, LP, W/L, ιστορικό και roster
+const QUEUES = { solo: "Solo/Duo", flex: "Flex 5v5" };
+const QFIELDS = ["cur", "tgt", "gain", "loss", "w", "l", "history", "start", "rw", "rl", "roster"];
+if (!QUEUES[S.q]) S.q = "solo";
+S.queues = S.queues || {};
+function stash() { S.queues[S.q] = Object.fromEntries(QFIELDS.map(k => [k, S[k]])); }
+const save = () => { stash(); localStorage.setItem(KEY, JSON.stringify(S)); };
 
 // Συνολικά LP -> {tier, div, lp}
 function fromTotal(t) {
@@ -128,8 +134,8 @@ render();
 const LANES = [["top", "Top"], ["jungle", "Jungle"], ["mid", "Mid"], ["adc", "ADC"], ["support", "Support"]];
 const MAX_PICKS = 3;
 let CHAMPS = []; // {id, name} από champions/champions.json
-S.roster = S.roster || {};
-LANES.forEach(([k]) => S.roster[k] = S.roster[k] || []);
+const fixRoster = r => { r = r || {}; LANES.forEach(([k]) => r[k] = r[k] || []); return r; };
+S.roster = fixRoster(S.roster);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const champName = id => (CHAMPS.find(c => c.id === id) || {}).name || id;
 const pct = (w, l) => w + l ? Math.round(w / (w + l) * 100) + "%" : "-";
@@ -144,7 +150,10 @@ function renderRoster() {
         <button class="x" data-a="rm" data-k="${k}" data-i="${i}" title="Αφαίρεση">✕</button>
         <img src="champions/img/${esc(p.id)}.png" data-id="${esc(p.id)}" alt="">
         <b>${esc(champName(p.id))}</b>
-        <div><span style="color:var(--win)">${p.w}W</span> / <span style="color:var(--loss)">${p.l}L</span> · <b>${pct(p.w, p.l)}</b></div>
+        <div class="wl">
+          <input type="number" min="0" value="${p.w}" data-f="w" data-k="${k}" data-i="${i}" title="Wins" style="color:var(--win)"> /
+          <input type="number" min="0" value="${p.l}" data-f="l" data-k="${k}" data-i="${i}" title="Losses" style="color:var(--loss)"> · <b>${pct(p.w, p.l)}</b>
+        </div>
         <div class="btns">
           <button class="win" data-a="w" data-k="${k}" data-i="${i}">+1 Win</button>
           <button class="loss" data-a="l" data-k="${k}" data-i="${i}">+1 Loss</button>
@@ -180,6 +189,15 @@ $("roster").addEventListener("click", e => {
   }
   save(); renderRoster();
 });
+// Χειροκίνητη εισαγωγή W/L (π.χ. για υπάρχοντα games). Δεν αγγίζει το rank
+$("roster").addEventListener("change", e => {
+  const f = e.target.dataset.f;
+  if (!f) return;
+  const p = S.roster[e.target.dataset.k][+e.target.dataset.i];
+  p[f] = Math.max(0, Math.floor(+e.target.value) || 0);
+  p.log = "";
+  save(); renderRoster();
+});
 $("syncRank").addEventListener("change", e => { S.syncRank = e.target.checked; save(); });
 
 // Αν λείπουν τα τοπικά αρχεία, παίρνουμε λίστα/εικόνες απευθείας από το Data Dragon της Riot (χωρίς key)
@@ -205,3 +223,14 @@ $("roster").addEventListener("error", e => {
   renderRoster();
 })();
 renderRoster();
+
+// ---- Queue switch ----
+$("queue").value = S.q;
+$("queue").addEventListener("change", e => {
+  stash();
+  S.q = e.target.value;
+  const d = { cur: 0, tgt: 0, gain: 20, loss: 18, w: 0, l: 0, history: [], start: null, rw: 0, rl: 0, roster: null };
+  Object.assign(S, d, S.queues[S.q] || {});
+  S.roster = fixRoster(S.roster);
+  render(); renderRoster();
+});

@@ -32,3 +32,4 @@ small { color:var(--mut); }
 .pick .btns button { padding:4px 8px; font-size:.8rem; }
 .addpick { display:flex; gap:6px; }
 .addpick input { flex:1; min-width:0; }
+.pick .wl input { width:64px; min-width:0; padding:2px 4px; text-align:center; }
