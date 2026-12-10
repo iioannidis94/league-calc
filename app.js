@@ -4,12 +4,12 @@ const APEX = 7; // Master+ δεν έχουν divisions
 const KEY = "lolCalcState";
 const $ = id => document.getElementById(id);
 
-let S = { cur: 0, tgt: 0, gain: 20, loss: 18, w: 0, l: 0, history: [] };
+let S = { cur: 0, tgt: 0, gain: 20, loss: 18, w: 0, l: 0, history: [], glog: [] };
 try { Object.assign(S, JSON.parse(localStorage.getItem(KEY)) || {}); } catch {}
 
 // Κάθε queue (solo/flex) έχει δικά του rank, στόχο, LP, W/L, ιστορικό και roster
 const QUEUES = { solo: "Solo/Duo", flex: "Flex 5v5" };
-const QFIELDS = ["cur", "tgt", "gain", "loss", "w", "l", "history", "start", "rw", "rl", "roster"];
+const QFIELDS = ["cur", "tgt", "gain", "loss", "w", "l", "history", "glog", "start", "rw", "rl", "roster"];
 if (!QUEUES[S.q]) S.q = "solo";
 S.queues = S.queues || {};
 function stash() { S.queues[S.q] = Object.fromEntries(QFIELDS.map(k => [k, S[k]])); }
@@ -70,7 +70,10 @@ function render() {
   $("rGames").textContent = rg ? `${rg} (${S.rw}W / ${S.rl}L)` : "-";
   $("rWr").textContent = rg ? Math.round(S.rw / rg * 100) + "%" : "-";
   const gap = (S.gain - S.loss) * 20; // MMR - rank, σε LP
-  $("mmr").textContent = label(Math.max(0, S.cur + gap));
+  const n = (S.glog || []).filter(g => g.real).slice(-AVG_N).length;
+  const spread = n ? Math.round(100 / Math.sqrt(n)) : 0; // λιγότερα δεδομένα = μεγαλύτερο εύρος
+  $("mmr").textContent = label(Math.max(0, S.cur + gap)) + (spread ? ` (±${spread} LP)` : "");
+  $("avgInfo").textContent = n ? `Μέσος όρος από τα τελευταία ${n} games με πραγματικά LP: +${S.gain} / −${S.loss}` : "Γράψε τα πραγματικά LP σε κάθε game για αυτόματο υπολογισμό LP/Win και LP/Loss.";
   const MMR_PER_WIN = 25;
   $("mmrWins").textContent = gap >= 0 ? "Ήδη ίσο/πάνω" : MMR_PER_WIN > S.gain ? Math.ceil(-gap / (MMR_PER_WIN - S.gain)) : "∞";
 
@@ -115,16 +118,35 @@ function onManualChange() {
   render();
 }));
 
-function game(win) {
-  S.history.push({ cur: S.cur, w: S.w, l: S.l });
-  if (win) { S.w++; S.cur += S.gain; } else { S.l++; S.cur = Math.max(0, S.cur - S.loss); }
+// LP/Win και LP/Loss = μέσος όρος των τελευταίων AVG_N games με πραγματικά LP
+const AVG_N = 10;
+function recalcAvg() {
+  const real = (S.glog || []).filter(g => g.real);
+  for (const [win, key] of [[true, "gain"], [false, "loss"]]) {
+    const d = real.filter(g => g.win === win).slice(-AVG_N).map(g => g.d);
+    if (d.length) S[key] = Math.max(1, Math.round(d.reduce((a, b) => a + b, 0) / d.length));
+  }
+}
+function game(win, lp) {
+  S.glog = S.glog || [];
+  S.history.push({ cur: S.cur, w: S.w, l: S.l, n: S.glog.length });
+  const real = lp != null && lp > 0;
+  const d = real ? Math.round(lp) : win ? S.gain : S.loss;
+  S.glog.push({ win, d, real });
+  if (win) { S.w++; S.cur += d; } else { S.l++; S.cur = Math.max(0, S.cur - d); }
+  if (real) recalcAvg();
   render();
 }
-$("addWin").onclick = () => game(true);
-$("addLoss").onclick = () => game(false);
+function addGame(win) {
+  const v = $("realLp").value;
+  $("realLp").value = "";
+  game(win, v === "" ? null : Math.abs(+v));
+}
+$("addWin").onclick = () => addGame(true);
+$("addLoss").onclick = () => addGame(false);
 $("undo").onclick = () => {
   const h = S.history.pop();
-  if (h) { S.cur = h.cur; S.w = h.w; S.l = h.l; render(); }
+  if (h) { S.cur = h.cur; S.w = h.w; S.l = h.l; if (h.n != null) S.glog.length = h.n; recalcAvg(); render(); }
 };
 $("reset").onclick = () => { S.w = S.l = 0; S.history = []; S.start = S.cur; render(); };
 
@@ -235,7 +257,7 @@ $("queue").value = S.q;
 $("queue").addEventListener("change", e => {
   stash();
   S.q = e.target.value;
-  const d = { cur: 0, tgt: 0, gain: 20, loss: 18, w: 0, l: 0, history: [], start: null, rw: 0, rl: 0, roster: null };
+  const d = { cur: 0, tgt: 0, gain: 20, loss: 18, w: 0, l: 0, history: [], glog: [], start: null, rw: 0, rl: 0, roster: null };
   Object.assign(S, d, S.queues[S.q] || {});
   S.roster = fixRoster(S.roster);
   render(); renderRoster();
