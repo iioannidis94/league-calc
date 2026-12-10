@@ -29,7 +29,7 @@
       <div class="stat"><span>Εκτιμώμενο MMR</span><div class="big" id="mmr">-</div></div>
       <div class="stat"><span>Wins ώσπου MMR = rank</span><div class="big" id="mmrWins">-</div></div>
     </div>
-    <p><small>Εκτίμηση MMR: τωρινό LP + (LP/Win − LP/Loss) × 20. Αν παίρνεις περισσότερα LP ανά win απ' όσα χάνεις, το MMR σου είναι πάνω από το rank. Για τα wins υποθέτω ότι κάθε win ανεβάζει το MMR ~25 LP-ισοδύναμα. Είναι πρόχειρη εκτίμηση.</small></p>
+    <p><small>Εκτίμηση MMR: τωρινό LP + (LP/Win − LP/Loss) × 20, με LP/Win και LP/Loss τον μέσο όρο των τελευταίων 10 games που έβαλες με πραγματικά LP (ενημερώνεται σε κάθε game, με εύρος αβεβαιότητας). Αν παίρνεις περισσότερα LP ανά win απ' όσα χάνεις, το MMR σου είναι πάνω από το rank. Για τα wins υποθέτω ότι κάθε win ανεβάζει το MMR ~25 LP-ισοδύναμα. Είναι πρόχειρη εκτίμηση.</small></p>
   </section>
 
   <section class="card">
@@ -69,11 +69,15 @@
   <section class="card">
     <h2>Progress</h2>
     <div class="row">
+      <label>LP που έγινε στο game (προαιρετικό) <input id="realLp" type="number" min="1" placeholder="π.χ. 23"></label>
+    </div>
+    <div class="row">
       <button class="win" id="addWin">+1 Win</button>
       <button class="loss" id="addLoss">+1 Loss</button>
       <button class="ghost" id="undo">Undo</button>
       <button class="ghost" id="reset">Reset counters</button>
     </div>
+    <p><small id="avgInfo"></small></p>
     <div class="grid" style="margin-top:14px">
       <div class="stat"><span>Τωρινό</span><div class="big" id="curLabel"></div></div>
       <div class="stat"><span>Στόχος</span><div class="big" id="tgtLabel"></div></div>
