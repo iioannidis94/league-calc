@@ -35,3 +35,8 @@ small { color:var(--mut); }
 .pick .wl input { width:64px; min-width:0; padding:2px 4px; text-align:center; }
 .pick .wl { display:flex; gap:6px; justify-content:center; }
 .pick .wl label { font-size:.75rem; color:var(--mut); display:grid; gap:2px; }
+
+.navbtn { display:inline-block; background:var(--acc); color:#0b0f1a; font-weight:600; padding:10px 16px; border-radius:8px; text-decoration:none; justify-self:start; }
+.navbtn.back { background:#2b3550; color:var(--fg); }
+.urlrow input { flex:1; min-width:220px; }
+#status { margin:8px 0 0; }
