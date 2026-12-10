@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LoL Summoner Calculator</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <h1>Υπολογισμός από Summoner link</h1>
+  <a class="navbtn back" href="index.html">← League Calc</a>
+
+  <section class="card">
+    <h2>Link από leagueofgraphs</h2>
+    <div class="row urlrow">
+      <label style="flex:1">Link προφίλ
+        <input id="url" type="url" placeholder="https://www.leagueofgraphs.com/summoner/eune/BronziesHD-MiDiF">
+      </label>
+      <label>Queue
+        <select id="queue"><option value="solo">Solo/Duo</option><option value="flex">Flex 5v5</option></select>
+      </label>
+      <button class="win" id="load">Φόρτωση</button>
+    </div>
+    <p id="status"><small>Τα στοιχεία διαβάζονται μέσω δημόσιου CORS proxy. Αν η ανάγνωση αποτύχει, συμπλήρωσε τα πεδία χειροκίνητα παρακάτω.</small></p>
+  </section>
+
+  <section class="card">
+    <h2>Στοιχεία (επεξεργάσιμα)</h2>
+    <div class="row">
+      <label>Tier <select id="curTier"></select></label>
+      <label>Division <select id="curDiv"></select></label>
+      <label>LP <input id="curLp" type="number" min="0" value="0"></label>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <label>Wins <input id="w" type="number" min="0" value="0"></label>
+      <label>Losses <input id="l" type="number" min="0" value="0"></label>
+      <label>LP ανά Win <input id="gain" type="number" min="1" value="20"></label>
+      <label>LP ανά Loss <input id="lossLp" type="number" min="1" value="18"></label>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Επιθυμητό rank</h2>
+    <div class="row">
+      <label>Tier <select id="tgtTier"></select></label>
+      <label>Division <select id="tgtDiv"></select></label>
+      <label>LP <input id="tgtLp" type="number" min="0" value="0"></label>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Σύνοψη</h2>
+    <div class="grid">
+      <div class="stat"><span>Τωρινό rank</span><div class="big" id="curLabel">-</div></div>
+      <div class="stat"><span>Στόχος</span><div class="big" id="tgtLabel">-</div></div>
+      <div class="stat"><span>Ranked games</span><div class="big" id="games">-</div></div>
+      <div class="stat"><span>Winrate</span><div class="big" id="wr">-</div></div>
+      <div class="stat"><span>Εκτιμώμενο MMR</span><div class="big" id="mmr">-</div></div>
+      <div class="stat"><span>LP που απομένουν</span><div class="big" id="remain">-</div></div>
+      <div class="stat"><span>Wins χωρίς loss</span><div class="big" id="winsOnly">-</div></div>
+      <div class="stat"><span>Wins ώσπου MMR = rank</span><div class="big" id="mmrWins">-</div></div>
+      <div class="stat"><span>Games με το τωρινό winrate</span><div class="big" id="gamesNeeded">-</div></div>
+    </div>
+    <p><small>Εκτίμηση MMR: τωρινό LP + (LP/Win − LP/Loss) × 20. Για τα wins υποθέτω ~25 MMR ανά win. Προσέγγιση 100 LP ανά division, χωρίς promo series / demotion shields. Είναι πρόχειρη εκτίμηση.</small></p>
+  </section>
+
+  <section class="card">
+    <h2>Games που χρειάζεσαι ανά winrate</h2>
+    <table>
+      <thead><tr><th>Winrate</th><th>LP/game</th><th>Games</th><th>Wins</th><th>Losses</th></tr></thead>
+      <tbody id="tbl"></tbody>
+    </table>
+  </section>
+</main>
+<script src="summoner.js"></script>
+</body>
+</html>
