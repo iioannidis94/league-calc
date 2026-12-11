@@ -64,6 +64,7 @@ function renderSummoners() {
   });
   const kb = storageUsedKB(), last = +localStorage.getItem("lolLastBackup") || 0;
   $("sumStore").innerHTML = `${list.length} summoners · ${kb} KB από ~5 MB · τελευταίο backup: ${last ? ago(last) : "ποτέ"}`;
+  getBackupHandle().then(h => { if (h) $("sumStore").innerHTML += ` · αυτόματο backup: <b>${esc(h.name)}</b>`; });
   navigator.storage?.persisted?.().then(p => { $("sumPersist").textContent = p ? "Μόνιμη αποθήκευση: ναι" : "Μόνιμη αποθήκευση: όχι (ο browser μπορεί να τα σβήσει αν θέλει χώρο)"; $("sumPersistBtn").hidden = p; });
 }
 
@@ -101,6 +102,7 @@ $("sumAdd").onclick = () => {
   $("pasteHtml").focus();
 };
 $("sumBackup").onclick = () => { exportBackup(); renderSummoners(); };
+$("sumAuto").onclick = () => chooseBackupFile().then(renderSummoners);
 $("sumRestore").addEventListener("change", e => importBackupFile(e.target.files[0]));
 $("sumPersistBtn").onclick = async () => {
   const ok = await navigator.storage?.persist?.();

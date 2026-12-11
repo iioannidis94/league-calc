@@ -122,6 +122,11 @@ function render() {
   $("remain").textContent = remain > 0 ? `${remain} LP απομένουν` : "Έφτασες τον στόχο";
   $("winsOnly").textContent = remain <= 0 ? "" : ` · ${Math.ceil(remain / Math.max(1, S.gain))} wins χωρίς loss`;
   renderHeroWins(remain);
+  $("shieldInfo").textContent = S.shield > 0 ? `Shield: ${S.shield} games ακόμα (δεν πέφτεις tier)` : "";
+  const tr = lpTrend(), arrow = (x, inv) => x == null || Math.abs(x) < 1 ? "" : (x > 0) !== !!inv ? `↑${Math.abs(x).toFixed(0)}` : `↓${Math.abs(x).toFixed(0)}`;
+  const tw = arrow(tr.w), tl = arrow(tr.l, true);
+  $("lpTrend").textContent = tw || tl ? `τάση: win ${tw || "="} · loss ${tl || "="}` : "";
+  $("lpTrend").title = "Σύγκριση των νεότερων με τα παλαιότερα games του import (↑ = καλύτερα: περισσότερα LP ανά win ή λιγότερα ανά loss)";
 
   const rows = [];
   for (const wr of [40, 45, 50, 55, 60, 65, 70]) {
@@ -139,6 +144,7 @@ function render() {
   renderExtras(remain);
   if (analysisReady) renderAnalysis();
   if (typeof renderPool === "function") renderPool();
+  if (typeof renderProgress === "function") renderProgress();
   save();
 }
 
@@ -163,14 +169,49 @@ function seasonWr() {
   const g = (S.rw || 0) + (S.rl || 0);
   return g ? S.rw / g : null;
 }
+// Τα τελευταία games του import στο τρέχον queue (χωρίς remakes), νεότερο πρώτο
+function recentMatches() {
+  const re = S.q === "flex" ? /flex/i : /solo/i;
+  return (acc().profile?.matches || []).filter(m => re.test(m.queue || "") && m.result !== "remake");
+}
+// WR για το hero: σεζόν, πρόσφατα (τελευταία games του import) ή σταθερό 50/55%
+const WR_MODES = { season: "Σεζόν", recent: "Πρόσφατα", 50: "50%", 55: "55%" };
+function heroWr() {
+  const mode = S.wrMode || "season";
+  if (mode === "recent") {
+    const m = recentMatches();
+    if (m.length >= 3) return { p: m.filter(x => x.result === "win").length / m.length, txt: `WR τελευταίων ${m.length} games` };
+  }
+  if (mode === "50" || mode === "55") return { p: +mode / 100, txt: `WR ${mode}%` };
+  const s = seasonWr();
+  return s == null ? { p: 0.5, txt: "WR 50% (χωρίς σεζόν)" } : { p: s, txt: "WR σεζόν" };
+}
+// Ελάχιστα wins στα επόμενα n games για να πιάσεις τον στόχο (null = δεν γίνεται σε n)
+function winsInNext(n, remain) {
+  if (remain <= 0) return 0;
+  const w = Math.ceil((remain + n * S.loss) / (S.gain + S.loss));
+  return w <= n ? w : null;
+}
+// Μέση διάρκεια game (λεπτά) από τα πρόσφατα games του import
+const avgGameMin = () => { const m = recentMatches().filter(x => x.seconds > 300); return m.length ? m.reduce((t, x) => t + x.seconds, 0) / m.length / 60 : null; };
 function renderHeroWins(remain) {
-  const swr = seasonWr(), p = swr ?? 0.5, n = needFor(p, remain);
+  const { p, txt } = heroWr(), n = needFor(p, remain), pct = Math.round(p * 1000) / 10;
   $("heroWins").textContent = remain <= 0 ? "0" : n ? n.wins : "∞";
-  const alt = [0.5, 0.55].filter(x => Math.abs(x - p) > 0.004)
-    .map(x => { const m = needFor(x, remain); return `${Math.round(x * 100)}%: ${m ? m.wins : "∞"}`; });
-  $("heroWinsSub").textContent = remain <= 0 ? "Ο στόχος έχει επιτευχθεί"
-    : (n ? `σε ~${n.games} games στο ${Math.round(p * 1000) / 10}% WR` : `με ${Math.round(p * 100)}% WR δεν ανεβαίνεις`) + (alt.length ? " · " + alt.join(" · ") : "");
-  $("heroWr").textContent = swr == null ? "WR 50% (χωρίς σεζόν)" : `WR σεζόν ${Math.round(swr * 1000) / 10}%`;
+  const mins = avgGameMin(), w20 = winsInNext(20, remain);
+  const time = n && n.games && mins ? ` · ~${Math.round(n.games * mins / 60)} ώρες παιχνίδι` : "";
+  $("heroWinsSub").innerHTML = remain <= 0 ? "Ο στόχος έχει επιτευχθεί"
+    : (n ? `σε ~${n.games} games στο ${pct}%${time}` : `με ${pct}% δεν ανεβαίνεις`)
+      + `<br>ή ${w20 == null ? "δεν φτάνεις σε 20 games" : `≥${w20} wins στα επόμενα 20`}`;
+  $("heroWr").textContent = `${txt} ${pct}%`;
+  document.querySelectorAll("[data-wr]").forEach(b => b.classList.toggle("on", b.dataset.wr === (S.wrMode || "season")));
+}
+document.querySelectorAll("[data-wr]").forEach(b => b.addEventListener("click", () => { S.wrMode = b.dataset.wr; render(); }));
+
+// Τάση LP από τα πρόσφατα games του import: νεότερα vs παλαιότερα (θετικό = καλυτερεύει)
+function lpTrend() {
+  const ms = recentMatches().filter(m => m.lp);
+  const half = l => { if (l.length < 4) return null; const h = Math.floor(l.length / 2), av = x => x.reduce((t, y) => t + y, 0) / x.length; return av(l.slice(0, h)) - av(l.slice(h)); };
+  return { w: half(ms.filter(m => m.lp > 0).map(m => m.lp)), l: half(ms.filter(m => m.lp < 0).map(m => -m.lp)) };
 }
 
 function onManualChange() {
@@ -440,7 +481,10 @@ $("parseHtml").onclick = () => {
       render(); renderRoster(); renderAnalysis();
       $("pasteHtml").value = "";
       closeDlg($("importDlg"));
-      toast(`Champion pool: ${r.label} · Solo/Duo ${r.solo} champions · Flex ${r.flex} champions`);
+      const diff = typeof recordSnapshot === "function" ? recordSnapshot() : "";
+      if (typeof renderProgress === "function") renderProgress();
+      toast(`Champion pool: ${r.label} · Solo/Duo ${r.solo} champions · Flex ${r.flex} champions${diff ? "\n" + diff : ""}`);
+      autoBackup();
       $("poolCard").scrollIntoView({ behavior: "smooth", block: "start" });
       return;
     }
@@ -458,7 +502,10 @@ $("parseHtml").onclick = () => {
     closeDlg($("importDlg"));
     const lpTxt = x => x ? `, LP/game ${x.gain != null ? "+" + x.gain : "-"} / ${x.loss != null ? "−" + x.loss : "-"}` : "";
     const fmt = r => r.cur != null ? `${label(r.cur)}${r.w != null ? ` (${r.w}W/${r.l}L)` : ""}` : (r.w != null ? `${r.w}W/${r.l}L` : "-");
-    toast(`Ενημερώθηκε: ${acc().label} · Solo/Duo: ${fmt(p.ranked.solo)}${lpTxt(p.lp?.solo)} · Flex: ${fmt(p.ranked.flex)}${lpTxt(p.lp?.flex)}`);
+    const diff = typeof recordSnapshot === "function" ? recordSnapshot() : "";
+    if (typeof renderProgress === "function") renderProgress();
+    toast(`Ενημερώθηκε: ${acc().label} · Solo/Duo: ${fmt(p.ranked.solo)}${lpTxt(p.lp?.solo)} · Flex: ${fmt(p.ranked.flex)}${lpTxt(p.lp?.flex)}${diff ? "\n" + diff : ""}`);
+    autoBackup();
   } catch (e) {
     st.innerHTML = `<small class="neg">Αποτυχία (${esc(e.message)}).</small>`;
     if (!$("importDlg").open) toast(`Το import απέτυχε (${e.message}).`, true);
@@ -583,7 +630,18 @@ function renderStreak() {
   const tiltN = Math.max(1, S.tiltN || 3);
   const el = $("streak");
   $("tiltN").value = tiltN;
-  if (!g.length) { el.textContent = "-"; el.style.color = ""; $("tilt").textContent = ""; return; }
+  if (!g.length) {
+    // Χωρίς games στο session: streak από τα πρόσφατα games του import
+    const rm = recentMatches();
+    let k = 0;
+    for (const m of rm) { if (m.result === rm[0].result) k++; else break; }
+    if (!rm.length) { el.textContent = "-"; el.style.color = ""; $("tilt").textContent = ""; return; }
+    const w0 = rm[0].result === "win";
+    el.innerHTML = `${k} ${w0 ? "W" : "L"} στη σειρά <small>(από το import)</small>`;
+    el.style.color = w0 ? "var(--win)" : "var(--loss)";
+    $("tilt").textContent = !w0 && k >= tiltN ? `⚠ ${k} losses στη σειρά. Κάνε διάλειμμα.` : "";
+    return;
+  }
   const win = g[g.length - 1];
   el.textContent = `${n} ${win ? "W" : "L"} στη σειρά`;
   el.style.color = win ? "var(--win)" : "var(--loss)";
@@ -620,8 +678,7 @@ function scheduleProb(remain, wr, N) {
 function simWr() {
   const v = $("simWr").value;
   if (v !== "") return Math.min(100, Math.max(0, +v)) / 100;
-  const g = (S.rw || 0) + (S.rl || 0);
-  return g ? S.rw / g : 0.5;
+  return heroWr().p;
 }
 function renderSim() {
   const wr = simWr(), remain = S.tgt - S.cur;
@@ -698,6 +755,40 @@ function renderExtras(remain) {
 $("dHist").addEventListener("toggle", () => { if ($("dHist").open) { renderSessions(); renderChart(); } });
 
 // ---- Export / Import ----
+// ---- Αυτόματο backup σε αρχείο του υπολογιστή (File System Access API, Chrome/Edge) ----
+// Διαλέγεις μία φορά αρχείο. Μετά από κάθε import γράφεται εκεί όλο το backup. Το handle κρατιέται στο IndexedDB.
+const FS_OK = typeof window.showSaveFilePicker === "function";
+const idb = (mode, fn) => new Promise((res, rej) => {
+  const r = indexedDB.open("league-calc", 1);
+  r.onupgradeneeded = () => r.result.createObjectStore("kv");
+  r.onsuccess = () => { const tx = r.result.transaction("kv", mode), st = tx.objectStore("kv"), q = fn(st); tx.oncomplete = () => res(q?.result); tx.onerror = () => rej(tx.error); };
+  r.onerror = () => rej(r.error);
+});
+const getBackupHandle = () => FS_OK ? idb("readonly", st => st.get("backupFile")).catch(() => null) : Promise.resolve(null);
+async function writeBackupTo(h, ask) {
+  let perm = await h.queryPermission?.({ mode: "readwrite" });
+  if (perm !== "granted" && ask) perm = await h.requestPermission?.({ mode: "readwrite" });
+  if (perm !== "granted") return false;
+  const w = await h.createWritable();
+  await w.write(JSON.stringify(buildBackup()));
+  await w.close();
+  try { localStorage.setItem("lolLastBackup", String(Date.now())); } catch {}
+  return true;
+}
+async function chooseBackupFile() {
+  if (!FS_OK) return toast("Ο browser δεν το υποστηρίζει (θέλει Chrome ή Edge). Χρησιμοποίησε το «Backup όλων».", true);
+  try {
+    const h = await window.showSaveFilePicker({ suggestedName: "league-calc-backup.json", types: [{ description: "JSON", accept: { "application/json": [".json"] } }] });
+    await idb("readwrite", st => st.put(h, "backupFile"));
+    await writeBackupTo(h, true);
+    toast(`Αυτόματο backup στο «${h.name}» μετά από κάθε import.`);
+  } catch (e) { if (e.name !== "AbortError") toast("Δεν έγινε: " + e.message, true); }
+}
+// Καλείται μετά από κάθε import (το paste μετράει ως ενέργεια χρήστη, οπότε μπορεί να ζητήσει άδεια)
+async function autoBackup() {
+  try { const h = await getBackupHandle(); if (h && !(await writeBackupTo(h, true))) toast("Το αυτόματο backup θέλει ξανά άδεια: Summoners → Αυτόματο backup.", true); } catch {}
+}
+
 // Backup όλων των summoners (accounts + stats + calc state) σε ένα αρχείο
 function exportBackup() {
   save(); saveAccounts();
@@ -727,3 +818,8 @@ async function importBackupFile(f) {
 }
 $("export").onclick = exportBackup;
 $("import").addEventListener("change", e => importBackupFile(e.target.files[0]));
+
+// ---- PWA: άνοιγμα σαν εφαρμογή και offline (μόνο σε https ή localhost) ----
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+}
