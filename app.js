@@ -82,16 +82,21 @@ function render() {
   const rg = (S.rw || 0) + (S.rl || 0);
   $("rGames").textContent = rg ? `${rg} (${S.rw}W / ${S.rl}L)` : "-";
   $("rWr").textContent = rg ? Math.round(S.rw / rg * 100) + "%" : "-";
+  $("heroGain").textContent = "+" + S.gain;
+  $("heroLoss").textContent = "−" + S.loss;
   const coef = S.coef || 20, mpw = S.mpw || 25;
   const gap = (S.gain - S.loss) * coef; // MMR - rank, σε LP
   const n = (S.glog || []).filter(g => g.real).slice(-AVG_N).length;
   const spread = n ? Math.round(100 / Math.sqrt(n)) : 0; // λιγότερα δεδομένα = μεγαλύτερο εύρος
   $("mmr").textContent = label(Math.max(0, S.cur + gap)) + (spread ? ` (±${spread} LP)` : "");
-  $("mmrRange").textContent = spread ? `Εύρος διαφοράς MMR − rank: ${gap - spread >= 0 ? "+" : "−"}${Math.abs(gap - spread)} έως ${gap + spread >= 0 ? "+" : "−"}${Math.abs(gap + spread)} LP` : "";
+  const sg = x => (x >= 0 ? "+" : "−") + Math.abs(x);
+  $("mmrRange").textContent = spread ? `εύρος ${sg(gap - spread)} έως ${sg(gap + spread)} LP` : `≈ ${label(Math.max(0, S.cur + gap))}`;
+  $("heroMmr").textContent = sg(gap) + " LP";
+  $("heroMmr").className = "val " + (gap > 0 ? "pos" : gap < 0 ? "neg" : "");
   const src = S.lpSrc;
-  $("avgInfo").textContent = src ? `Από το import: μέσος όρος ${src.nw} wins και ${src.nl} losses με LP στα πρόσφατα games → +${S.gain} / −${S.loss}`
-    : n ? `Μέσος όρος από τα τελευταία ${n} games με πραγματικά LP: +${S.gain} / −${S.loss}`
-    : "Γράψε τα πραγματικά LP σε κάθε game για αυτόματο υπολογισμό LP/Win και LP/Loss.";
+  $("avgInfo").textContent = src ? `από το import (${src.nw}W / ${src.nl}L με LP)`
+    : n ? `μέσος όρος ${n} games σου με LP`
+    : acc().profile ? "χωρίς LP στο import · ρύθμισέ τα στο ⚙" : "κάνε import για αυτόματα";
   $("mmrWins").textContent = gap >= 0 ? "Ήδη ίσο/πάνω" : mpw > S.gain ? Math.ceil(-gap / (mpw - S.gain)) : "∞";
 
   if (S.start == null) S.start = S.cur;
@@ -99,7 +104,6 @@ function render() {
   const pct = span <= 0 ? 100 : Math.min(100, Math.max(0, (S.cur - S.start) / span * 100));
   $("bar").style.width = pct + "%";
   const net = S.net || 0, nc = net < 0 ? "var(--loss)" : "var(--win)";
-  $("bar").style.background = net === 0 ? "" : nc;
   $("net").textContent = (net > 0 ? "+" : net < 0 ? "−" : "") + Math.abs(net) + " LP";
   $("net").style.color = net === 0 ? "" : nc;
   $("netInfo").textContent = net > 0 ? `${net} LP πάνω από την αρχή του session` : net < 0 ? `${-net} LP κάτω από την αρχή του session` : "Στα ίδια LP με την αρχή του session";
@@ -107,8 +111,9 @@ function render() {
 
   const remain = S.tgt - S.cur;
   $("targetWarn").textContent = S.tgt <= S.cur ? "Ο στόχος είναι ίσος ή χαμηλότερα από το τωρινό rank." : "";
-  $("remain").textContent = remain > 0 ? remain : "✔ Έφτασες!";
-  $("winsOnly").textContent = remain <= 0 ? 0 : Math.ceil(remain / Math.max(1, S.gain));
+  $("remain").textContent = remain > 0 ? `${remain} LP απομένουν` : "Έφτασες τον στόχο";
+  $("winsOnly").textContent = remain <= 0 ? "" : ` · ${Math.ceil(remain / Math.max(1, S.gain))} wins χωρίς loss`;
+  renderHeroWins(remain);
 
   const rows = [];
   for (const wr of [40, 45, 50, 55, 60, 65, 70]) {
@@ -120,11 +125,33 @@ function render() {
       const g = Math.ceil(remain / net);
       games = g; wins = Math.round(g * p); losses = g - wins;
     }
-    rows.push(`<tr><td>${wr}%</td><td>${net.toFixed(1)}</td><td>${games}</td><td style="color:var(--win)">${wins}</td><td style="color:var(--loss)">${losses}</td></tr>`);
+    rows.push(`<tr><td>${wr}%</td><td>${net.toFixed(1)}</td><td>${games}</td><td class="pos">${wins}</td><td class="neg">${losses}</td></tr>`);
   }
   $("tbl").innerHTML = rows.join("");
   renderExtras(remain);
   save();
+}
+
+// Games/wins για τον στόχο με winrate p (σταθερά LP, χωρίς shields). null = δεν φτάνεις ποτέ
+function needFor(p, remain) {
+  if (remain <= 0) return { games: 0, wins: 0 };
+  const net = p * S.gain - (1 - p) * S.loss;
+  if (net <= 0) return null;
+  const games = Math.ceil(remain / net);
+  return { games, wins: Math.round(games * p) };
+}
+function seasonWr() {
+  const g = (S.rw || 0) + (S.rl || 0);
+  return g ? S.rw / g : null;
+}
+function renderHeroWins(remain) {
+  const swr = seasonWr(), p = swr ?? 0.5, n = needFor(p, remain);
+  $("heroWins").textContent = remain <= 0 ? "0" : n ? n.wins : "∞";
+  const alt = [0.5, 0.55].filter(x => Math.abs(x - p) > 0.004)
+    .map(x => { const m = needFor(x, remain); return `${Math.round(x * 100)}%: ${m ? m.wins : "∞"}`; });
+  $("heroWinsSub").textContent = remain <= 0 ? "Ο στόχος έχει επιτευχθεί"
+    : (n ? `σε ~${n.games} games στο ${Math.round(p * 1000) / 10}% WR` : `με ${Math.round(p * 100)}% WR δεν ανεβαίνεις`) + (alt.length ? " · " + alt.join(" · ") : "");
+  $("heroWr").textContent = swr == null ? "WR 50% (χωρίς σεζόν)" : `WR σεζόν ${Math.round(swr * 1000) / 10}%`;
 }
 
 function onManualChange() {
@@ -222,21 +249,21 @@ function renderRoster() {
     const cards = picks.map((p, i) => `
       <div class="pick">
         <button class="x" data-a="rm" data-k="${k}" data-i="${i}" title="Αφαίρεση">✕</button>
-        <img src="champions/img/${esc(p.id)}.png" data-id="${esc(p.id)}" alt="">
+        <img src="champions/img/${esc(p.id)}.png" data-id="${esc(p.id)}" alt="" width="48" height="48" loading="lazy" decoding="async">
         <b>${esc(champName(p.id))}</b>
         <div class="wl">
           <label>Games <input type="number" min="0" value="${p.w + p.l}" data-f="g" data-k="${k}" data-i="${i}"></label>
           <label>WR % <input type="number" min="0" max="100" step="0.1" value="${p.w + p.l ? Math.round(p.w / (p.w + p.l) * 1000) / 10 : ""}" placeholder="%" data-f="wr" data-k="${k}" data-i="${i}"></label>
         </div>
-        <div><span style="color:var(--win)">${p.w}W</span> / <span style="color:var(--loss)">${p.l}L</span> · <b>${pct(p.w, p.l)}</b></div>
+        <div><span class="pos">${p.w}W</span> / <span class="neg">${p.l}L</span> · <b>${pct(p.w, p.l)}</b></div>
         <div class="btns">
           <button class="win" data-a="w" data-k="${k}" data-i="${i}">+1 Win</button>
           <button class="loss" data-a="l" data-k="${k}" data-i="${i}">+1 Loss</button>
-          <button class="ghost" data-a="u" data-k="${k}" data-i="${i}">Undo</button>
+          <button class="btn" data-a="u" data-k="${k}" data-i="${i}">Undo</button>
         </div>
       </div>`).join("");
     const add = picks.length < MAX_PICKS
-      ? `<div class="addpick"><input list="champList" placeholder="Champion…" data-in="${k}"><button class="ghost" data-a="add" data-k="${k}">Πρόσθεσε</button></div>` : "";
+      ? `<div class="addpick"><input list="champList" placeholder="Champion…" data-in="${k}"><button class="btn" data-a="add" data-k="${k}">Πρόσθεσε</button></div>` : "";
     return `<div class="lane"><h3>${n} <small>${picks.length}/${MAX_PICKS} · ${tw}W / ${tl}L · ${pct(tw, tl)}</small></h3><div class="picks">${cards}</div>${add}</div>`;
   }).join("") + `<datalist id="champList">${CHAMPS.map(c => `<option value="${esc(c.name)}">`).join("")}</datalist>`;
 }
@@ -305,16 +332,20 @@ $("roster").addEventListener("error", e => {
 renderRoster();
 
 // ---- Queue switch ----
-$("queue").value = S.q;
-$("queue").addEventListener("change", e => {
+function markQueue() { document.querySelectorAll("[data-q]").forEach(b => b.classList.toggle("on", b.dataset.q === S.q)); }
+markQueue();
+document.querySelectorAll("[data-q]").forEach(b => b.addEventListener("click", () => setQueue(b.dataset.q)));
+function setQueue(q) {
+  if (q === S.q || !QUEUE_LABELS[q]) return;
   stash();
-  S.q = e.target.value;
+  S.q = q;
+  markQueue();
   const d = { cur: 0, tgt: 0, gain: 20, loss: 18, w: 0, l: 0, dodges: 0, net: 0, shield: 0, sessions: [], history: [], glog: [], start: null, rw: 0, rl: 0, roster: null, lpSrc: null };
   Object.assign(S, d, S.queues[S.q] || {});
   seedFromProfile();
   S.roster = fixRoster(S.roster);
   render(); renderRoster(); renderAnalysis();
-});
+}
 
 // ---- Account switch (import paste πιο κάτω): αλλάζει ποιο calc state (lolCalcState[:id]) διαβάζεται/γράφεται ----
 function onAccountSwitch() {
@@ -372,11 +403,50 @@ $("parseHtml").onclick = () => {
     $("delAcct").disabled = Object.keys(DB.accounts).length < 2;
     render(); renderRoster(); renderAnalysis();
     $("pasteHtml").value = "";
+    closeDlg($("importDlg"));
     const lpTxt = x => x ? `, LP/game ${x.gain != null ? "+" + x.gain : "-"} / ${x.loss != null ? "−" + x.loss : "-"}` : "";
     const fmt = r => r.cur != null ? `${label(r.cur)}${r.w != null ? ` (${r.w}W/${r.l}L)` : ""}` : (r.w != null ? `${r.w}W/${r.l}L` : "-");
-    st.innerHTML = `<small style='color:var(--win)'>Αποθηκεύτηκε: ${acc().label}. Solo/Duo: ${fmt(p.ranked.solo)}${lpTxt(p.lp?.solo)} · Flex: ${fmt(p.ranked.flex)}${lpTxt(p.lp?.flex)}. Η ανάλυση champions/lanes ενημερώθηκε.</small>`;
-  } catch (e) { st.innerHTML = `<small style='color:var(--loss)'>Αποτυχία (${e.message}).</small>`; }
+    toast(`Ενημερώθηκε: ${acc().label} · Solo/Duo: ${fmt(p.ranked.solo)}${lpTxt(p.lp?.solo)} · Flex: ${fmt(p.ranked.flex)}${lpTxt(p.lp?.flex)}`);
+  } catch (e) {
+    st.innerHTML = `<small class="neg">Αποτυχία (${esc(e.message)}).</small>`;
+    if (!$("importDlg").open) toast(`Το import απέτυχε (${e.message}).`, true);
+  }
 };
+
+// ---- Dialogs, toast, γρήγορο paste, shortcuts ----
+function openDlg(d) { if (d.open) return; d.showModal ? d.showModal() : d.setAttribute("open", ""); }
+function closeDlg(d) { if (!d.open) return; d.close ? d.close() : d.removeAttribute("open"); }
+let toastT;
+function toast(msg, err) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.classList.toggle("err", !!err);
+  t.hidden = false;
+  clearTimeout(toastT);
+  toastT = setTimeout(() => (t.hidden = true), err ? 7000 : 5000);
+}
+$("openImport").onclick = () => { openDlg($("importDlg")); $("pasteHtml").focus(); };
+$("openSettings").onclick = () => openDlg($("settingsDlg"));
+$("tgtLabel").onclick = () => { openDlg($("settingsDlg")); $("tgtTier").focus(); };
+// Κλικ στο backdrop κλείνει το dialog
+["importDlg", "settingsDlg"].forEach(id => $(id).addEventListener("click", e => { if (e.target === e.currentTarget) closeDlg(e.currentTarget); }));
+
+const isField = el => el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+// Ctrl+V οπουδήποτε (εκτός πεδίων): αν είναι source του leagueofgraphs, γίνεται import κατευθείαν
+document.addEventListener("paste", e => {
+  if (isField(e.target)) return;
+  const txt = e.clipboardData?.getData("text") || "";
+  if (!/lolg-|leagueofgraphs/i.test(txt)) return;
+  e.preventDefault();
+  $("pasteHtml").value = txt;
+  $("parseHtml").click();
+});
+document.addEventListener("keydown", e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || isField(e.target) || document.querySelector("dialog[open]")) return;
+  const k = e.key.toLowerCase();
+  const act = { w: () => addGame(true), l: () => addGame(false), u: () => $("undo").click(), i: () => $("openImport").click(), s: () => $("openSettings").click() }[k];
+  if (act) { e.preventDefault(); act(); }
+});
 
 // ---- Ανάλυση champions/lanes (από το import) ----
 const MIN_PICK_GAMES = 10;
@@ -388,8 +458,9 @@ const AN_SORTS = { name: c => c.name.toLowerCase(), games: c => c.games, wr: c =
 
 function renderAnalysis() {
   const q = queueData(S.q), box = $("analysis");
+  renderRecent();
   if (!q) {
-    box.innerHTML = "<p><small>Επικόλλησε το source ενός προφίλ παραπάνω για να δεις καλύτερα/χειρότερα picks, lanes ανά games/winrate και πρόσφατα games.</small></p>";
+    box.innerHTML = `<p class="empty">Κάνε import (Ctrl+V με το source του leagueofgraphs) για να δεις champions, lanes και picks.</p>`;
     return;
   }
   const champs = q.champions.slice().sort((a, b) => {
@@ -398,34 +469,49 @@ function renderAnalysis() {
   });
   const pool = q.champions.filter(c => c.games >= MIN_PICK_GAMES);
   const byWr = pool.slice().sort((a, b) => b.wr - a.wr);
-  const pick = list => list.length ? list.map(c => `${esc(c.name)} ${wrPct(c.wr)} (${c.games}g)`).join(", ") : "-";
-  const rec = acc().profile.matches.filter(m => m.result !== "remake");
-  const recW = rec.filter(m => m.result === "win").length;
-  const head = (k, t) => `<th data-sort="${k}" style="cursor:pointer">${t}${anSortKey === k ? (anSortDir < 0 ? " ▼" : " ▲") : ""}</th>`;
+  const pick = list => list.length ? list.map(c => `${esc(c.name)} <span style="color:${wrColor(c.wr)}">${wrPct(c.wr)}</span> <small>${c.games}g</small>`).join(" · ") : "-";
+  const head = (k, t) => `<th data-sort="${k}">${t}${anSortKey === k ? (anSortDir < 0 ? " ▾" : " ▴") : ""}</th>`;
+  const maxG = Math.max(1, ...q.roles.map(r => r.games));
+  const csMin = acc().profile.csMin;
 
   box.innerHTML = `
-    <div class="grid">
-      <div class="stat"><span>Games / Winrate (${S.q === "solo" ? "Solo/Duo" : "Flex"})</span><div class="big">${q.games} · ${q.wr == null ? "-" : wrPct(q.wr)}</div></div>
-      <div class="stat"><span>Μέσο KDA</span><div class="big">${kdaTxt(q.kda)}</div></div>
-      <div class="stat"><span>CS/min (τελευταία games)</span><div class="big">${acc().profile.csMin == null ? "-" : acc().profile.csMin.toFixed(1)}</div></div>
-      <div class="stat"><span>Τελευταία ${rec.length} games</span><div class="big">${recW}W / ${rec.length - recW}L</div></div>
+    <div class="an-top">
+      <div><span class="lbl">Games · WR</span><b>${q.games} · <span style="color:${q.wr == null ? "inherit" : wrColor(q.wr)}">${q.wr == null ? "-" : wrPct(q.wr)}</span></b></div>
+      <div><span class="lbl">Μέσο KDA</span><b>${kdaTxt(q.kda)}</b></div>
+      <div><span class="lbl">CS/min</span><b>${csMin == null ? "-" : csMin.toFixed(1)}</b></div>
     </div>
-    <p><b style="color:var(--win)">Καλύτερα picks</b> (≥${MIN_PICK_GAMES} games): ${pick(byWr.slice(0, 3))}<br>
-       <b style="color:var(--loss)">Χειρότερα picks</b>: ${pick(byWr.slice(Math.max(3, byWr.length - 3)).reverse())}</p>
-    <table><thead><tr>${head("name", "Champion")}${head("games", "Games")}<th>W / L</th>${head("wr", "Winrate")}${head("kda", "KDA")}</tr></thead>
-    <tbody>${champs.map(c => `<tr><td>${esc(c.name)}</td><td>${c.games}</td><td>${c.wins} / ${c.losses}</td><td style="color:${wrColor(c.wr)};font-weight:600">${wrPct(c.wr)}</td><td>${kdaTxt(c.kda)} (${c.kdaRatio.toFixed(2)})</td></tr>`).join("")}</tbody></table>
-    <h3>Lanes (ρόλοι) ανά games/winrate</h3>
-    <table><thead><tr><th>Lane</th><th>Games</th><th>W / L</th><th>Winrate</th></tr></thead>
-    <tbody>${q.roles.map(r => `<tr><td>${esc(r.role)}</td><td>${r.games}</td><td>${r.wins} / ${r.losses}</td><td style="color:${wrColor(r.wr)};font-weight:600">${wrPct(r.wr)}</td></tr>`).join("")}</tbody></table>
-    <h3>Πρόσφατα games</h3>
-    <table><thead><tr><th>Champion</th><th>Αποτέλεσμα</th><th>Queue</th><th>KDA</th><th>CS/min</th><th>LP</th></tr></thead>
-    <tbody>${acc().profile.matches.map(m => `<tr><td>${esc(m.champion)}</td><td style="color:${m.result === "win" ? "var(--win)" : m.result === "loss" ? "var(--loss)" : "var(--mut)"}">${{ win: "Νίκη", loss: "Ήττα", remake: "Remake" }[m.result]}</td><td>${esc(m.queue)}</td><td>${kdaTxt(m.kda)}</td><td>${m.csMin ?? "-"}</td><td>${m.lp ?? "-"}</td></tr>`).join("")}</tbody></table>`;
+    <p class="picks-line"><small>Καλύτερα (≥${MIN_PICK_GAMES}g)</small> ${pick(byWr.slice(0, 3))}</p>
+    <p class="picks-line"><small>Χειρότερα</small> ${pick(byWr.slice(Math.max(3, byWr.length - 3)).reverse())}</p>
+    <div class="an-grid">
+      <div class="scroll"><table class="num"><thead><tr>${head("name", "Champion")}${head("games", "G")}<th>W / L</th>${head("wr", "WR")}${head("kda", "KDA")}</tr></thead>
+      <tbody>${champs.map(c => `<tr><td>${esc(c.name)}</td><td>${c.games}</td><td><small>${c.wins} / ${c.losses}</small></td><td style="color:${wrColor(c.wr)}">${wrPct(c.wr)}</td><td>${c.kdaRatio.toFixed(2)}</td></tr>`).join("")}</tbody></table></div>
+      <div class="lanes">${q.roles.length ? q.roles.map(r => `
+        <div class="lane-row"><div class="top-l"><span>${esc(r.role)}</span><span><small>${r.games}g</small> <span style="color:${wrColor(r.wr)}">${wrPct(r.wr)}</span></span></div>
+        <div class="meter"><div style="width:${r.games / maxG * 100}%"></div></div></div>`).join("") : `<p class="empty">Χωρίς lanes</p>`}</div>
+    </div>`;
   box.querySelectorAll("th[data-sort]").forEach(th => th.onclick = () => {
     const k = th.dataset.sort;
     anSortDir = anSortKey === k ? -anSortDir : k === "name" ? 1 : -1;
     anSortKey = k;
     renderAnalysis();
   });
+}
+// Τελευταία games από το import: W/L strip + λίστα (το τρέχον queue πρώτο, αλλιώς όλα)
+function renderRecent() {
+  const box = $("recent"), all = acc().profile?.matches || [];
+  if (!all.length) { box.innerHTML = `<p class="empty">Δεν υπάρχουν games ακόμα. Κάνε import.</p>`; return; }
+  const re = S.q === "flex" ? /flex/i : /solo/i;
+  const inQ = all.filter(m => re.test(m.queue || ""));
+  const list = inQ.length ? inQ : all;
+  const cls = { win: "w", loss: "l", remake: "r" }, ch = { win: "W", loss: "L", remake: "–" };
+  const real = list.filter(m => m.result !== "remake"), wn = real.filter(m => m.result === "win").length;
+  box.innerHTML = `
+    <div class="strip" title="Νεότερο αριστερά">${list.map(m => `<i class="${cls[m.result]}">${ch[m.result]}</i>`).join("")}</div>
+    <p><small>${inQ.length ? QUEUE_LABELS[S.q] : "Όλα τα queues"} · ${wn}W / ${real.length - wn}L</small></p>
+    <div class="games">${list.map(m => `
+      <div class="g g-${m.result}"><span class="c">${esc(m.champion)}<small>${kdaTxt(m.kda)}${m.csMin != null ? ` · ${m.csMin} cs/m` : ""}</small></span>
+      <small>${inQ.length ? "" : esc(m.queue)}</small>
+      <b class="${m.lp > 0 ? "pos" : m.lp < 0 ? "neg" : ""}">${m.lp ? (m.lp > 0 ? "+" : "") + m.lp : ""}</b></div>`).join("")}</div>`;
 }
 renderAnalysis();
 
@@ -436,9 +522,10 @@ function renderStreak() {
   for (let i = g.length - 1; i >= 0 && g[i] === g[g.length - 1]; i--) n++;
   const tiltN = Math.max(1, S.tiltN || 3);
   const el = $("streak");
+  $("tiltN").value = tiltN;
   if (!g.length) { el.textContent = "-"; el.style.color = ""; $("tilt").textContent = ""; return; }
   const win = g[g.length - 1];
-  el.textContent = `${n} ${win ? (n > 1 ? "Wins" : "Win") : (n > 1 ? "Losses" : "Loss")} στη σειρά`;
+  el.textContent = `${n} ${win ? "W" : "L"} στη σειρά`;
   el.style.color = win ? "var(--win)" : "var(--loss)";
   $("tiltN").value = tiltN;
   $("tilt").textContent = !win && n >= tiltN ? `⚠ ${n} losses στη σειρά. Κάνε διάλειμμα.` : "";
@@ -460,6 +547,16 @@ function reachProb(cur, tgt, wr, n, runs = 3000) {
   }
   return hit / runs;
 }
+// Το Monte Carlo τρέχει εκτός του click (και μόνο αν άλλαξαν οι παράμετροι), για να μένει γρήγορο το +Win/+Loss
+var probKey = "", probT; // var: χρησιμοποιείται ήδη στο πρώτο render()
+function scheduleProb(remain, wr, N) {
+  if (remain <= 0) { probKey = ""; $("simProb").textContent = "100%"; return; }
+  const key = [S.cur, S.tgt, wr, N, S.gain, S.loss, S.shield, S.landing].join();
+  if (key === probKey) return;
+  probKey = key;
+  clearTimeout(probT);
+  probT = setTimeout(() => { $("simProb").textContent = Math.round(reachProb(S.cur, S.tgt, wr, N) * 100) + "%"; }, 120);
+}
 function simWr() {
   const v = $("simWr").value;
   if (v !== "") return Math.min(100, Math.max(0, +v)) / 100;
@@ -475,7 +572,8 @@ function renderSim() {
   cur = Math.max(0, cur + X * S.gain - (Y - X) * S.loss);
   $("simResult").textContent = `Αν κερδίσεις ${X} από τα ${Y}: ${label(cur)} (${cur - S.cur >= 0 ? "+" : "−"}${Math.abs(cur - S.cur)} LP)`;
   const N = Math.max(1, Math.floor(+$("simN").value) || 1);
-  $("simProb").textContent = remain <= 0 ? "100%" : Math.round(reachProb(S.cur, S.tgt, wr, N) * 100) + "%";
+  $("simProbLbl").textContent = `Πιθανότητα σε ${N} games`;
+  scheduleProb(remain, wr, N);
   const days = $("goalDate").value ? Math.ceil((new Date($("goalDate").value) - new Date(new Date().toDateString())) / 864e5) : 0;
   const need = remain <= 0 ? 0 : net > 0 ? Math.ceil(remain / net) : null;
   $("goalInfo").textContent = need == null ? "Με αυτό το winrate δεν φτάνεις τον στόχο (LP/game ≤ 0)."
@@ -495,7 +593,7 @@ function drawLine(c, pts) {
   const vals = pts.map(p => p.v), lo = Math.min(...vals), hi = Math.max(...vals), pad = 24;
   const X = i => pts.length === 1 ? w / 2 : pad + i * (w - 2 * pad) / (pts.length - 1);
   const Yp = v => hi === lo ? h / 2 : h - pad - (v - lo) / (hi - lo) * (h - 2 * pad);
-  ctx.strokeStyle = "#c8aa6e"; ctx.fillStyle = "#e8ecf5"; ctx.font = "11px system-ui"; ctx.lineWidth = 2;
+  ctx.strokeStyle = "#c8aa6e"; ctx.fillStyle = "#7f889a"; ctx.font = "11px system-ui"; ctx.lineWidth = 2;
   ctx.beginPath();
   pts.forEach((p, i) => i ? ctx.lineTo(X(i), Yp(p.v)) : ctx.moveTo(X(i), Yp(p.v)));
   ctx.stroke();
@@ -506,7 +604,19 @@ function drawLine(c, pts) {
   ctx.fillText(label(hi), 4, 12);
   if (hi !== lo) ctx.fillText(label(lo), 4, h - 16);
 }
+// Sparkline του session (SVG, χωρίς canvas): LP μετά από κάθε game
+function renderSpark() {
+  const g = (S.glog || []).filter(x => x.cur != null).slice(-Math.max(0, S.w + S.l));
+  const start = S.cur - (S.net || 0);
+  const v = [start, ...g.map(x => x.cur)];
+  const svg = $("spark");
+  if (v.length < 2) { svg.innerHTML = ""; return; }
+  const lo = Math.min(...v), hi = Math.max(...v), H = 40, W = 200;
+  const y = x => hi === lo ? H / 2 : H - 3 - (x - lo) / (hi - lo) * (H - 6);
+  svg.innerHTML = `<line x1="0" x2="${W}" y1="${y(start)}" y2="${y(start)}"/><polyline points="${v.map((x, i) => `${i / (v.length - 1) * W},${y(x)}`).join(" ")}"/>`;
+}
 function renderChart() {
+  if (!$("dHist").open) return;
   const pts = (S.sessions || []).map(x => ({ v: x.cur, d: x.date.slice(5, 10) }));
   pts.push({ v: S.cur, d: "τώρα" });
   drawLine($("chart"), pts);
@@ -517,12 +627,15 @@ function renderChart() {
 }
 function renderSessions() {
   const rows = (S.sessions || []).slice().reverse().slice(0, 10).map(x =>
-    `<tr><td>${x.date.slice(0, 10)}</td><td style="color:var(--win)">${x.w}W</td><td style="color:var(--loss)">${x.l}L</td><td>${x.dodges || 0}</td><td style="color:${x.net < 0 ? "var(--loss)" : "var(--win)"}">${x.net > 0 ? "+" : ""}${x.net}</td><td>${label(x.cur)}</td></tr>`);
+    `<tr><td>${x.date.slice(0, 10)}</td><td class="pos">${x.w}W</td><td class="neg">${x.l}L</td><td>${x.dodges || 0}</td><td style="color:${x.net < 0 ? "var(--loss)" : "var(--win)"}">${x.net > 0 ? "+" : ""}${x.net}</td><td>${label(x.cur)}</td></tr>`);
   $("sessions").innerHTML = rows.join("") || "<tr><td colspan='6'><small>Δεν υπάρχουν ακόμα sessions. Αποθηκεύονται όταν πατάς Reset session.</small></td></tr>";
 }
 function renderExtras(remain) {
-  renderStreak(); renderSim(); renderSessions(); renderChart();
+  renderStreak(); renderSim(); renderSpark();
+  if ($("dHist").open) { renderSessions(); renderChart(); }
 }
+
+$("dHist").addEventListener("toggle", () => { if ($("dHist").open) { renderSessions(); renderChart(); } });
 
 // ---- Export / Import ----
 $("export").onclick = () => {
