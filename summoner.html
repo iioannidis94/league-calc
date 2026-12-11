@@ -47,6 +47,10 @@
       <label>LP ανά Win <input id="gain" type="number" min="1" value="20"></label>
       <label>LP ανά Loss <input id="lossLp" type="number" min="1" value="18"></label>
     </div>
+    <div class="row" style="margin-top:8px">
+      <label style="flex:1">Win rate για τις προβλέψεις <select id="wrSrc"><option value="ranked">Συνολικό ranked</option></select></label>
+    </div>
+    <p id="wrNote"><small></small></p>
   </section>
 
   <section class="card">
@@ -81,9 +85,14 @@
       <tbody id="tbl"></tbody>
     </table>
   </section>
+
+  <section class="card">
+    <h2>Ανάλυση (ανά account)</h2>
+    <div id="analysis"></div>
+  </section>
 </main>
-<script src="rank.js?v=3"></script>
-<script src="parser.js?v=3"></script>
-<script src="summoner.js?v=3"></script>
+<script src="rank.js?v=4"></script>
+<script src="parser.js?v=4"></script>
+<script src="summoner.js?v=4"></script>
 </body>
 </html>
