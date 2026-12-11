@@ -72,29 +72,6 @@ function onChange() {
 ["curTier", "curDiv", "curLp", "tgtTier", "tgtDiv", "tgtLp", "w", "l", "gain", "lossLp", "queue"].forEach(id => $(id).addEventListener("change", onChange));
 
 // ---- leagueofgraphs ----
-const PROXIES = [
-  u => "https://api.allorigins.win/raw?url=" + encodeURIComponent(u),
-  u => "https://corsproxy.io/?url=" + encodeURIComponent(u),
-  u => "https://api.codetabs.com/v1/proxy?quest=" + encodeURIComponent(u),
-  u => "https://corsproxy.org/?" + encodeURIComponent(u),
-  u => "https://thingproxy.freeboard.io/fetch/" + u,
-  u => "https://api.allorigins.win/get?url=" + encodeURIComponent(u),
-];
-
-async function fetchHtml(url) {
-  let err;
-  for (const p of PROXIES) {
-    try {
-      const r = await fetch(p(url), { signal: AbortSignal.timeout(10000) });
-      if (!r.ok) throw new Error("HTTP " + r.status);
-      let t = await r.text();
-      if (t.startsWith('{"contents"')) t = JSON.parse(t).contents || "";
-      if (t.length > 2000 && t.includes("lolg-pr__")) return t;
-    } catch (e) { err = e; }
-  }
-  throw err || new Error("empty response");
-}
-
 // Κάθε queue είναι ένα .lolg-pr__figures με tier, LP, όνομα queue και "Wins: X — Losses: Y"
 function parseSummoner(html, queue) {
   const doc = new DOMParser().parseFromString(html, "text/html");
@@ -126,51 +103,11 @@ function apply(found, st, url) {
   st.innerHTML = `<small style='color:var(--win)'>Βρέθηκαν: ${got}. Έλεγξε/διόρθωσε τα πεδία αν χρειάζεται.</small>`;
 }
 
-// Εναλλακτικά: επικόλληση του source της σελίδας (Ctrl+U -> αντιγραφή όλων)
+// Επικόλληση του source της σελίδας (Ctrl+U -> αντιγραφή όλων)
 $("parseHtml").onclick = () => {
   const st = $("status");
   try { apply(parseSummoner($("html").value, $("queue").value), st, $("url").value.trim()); }
   catch (e) { st.innerHTML = `<small style='color:var(--loss)'>Αποτυχία (${e.message}).</small>`; }
 };
 
-// Bookmarklet: τρέχει μέσα στη σελίδα του leagueofgraphs (χωρίς proxy) και στέλνει τα στοιχεία στο hash αυτής της σελίδας
-function bookmarklet() {
-  const code = `(()=>{const o={};document.querySelectorAll('.lolg-pr__figures').forEach(f=>{const q=(f.querySelector('.lolg-pr__queue')||{}).textContent||'';const k=/flex/i.test(q)?'flex':/solo/i.test(q)?'solo':null;if(!k)return;const m=f.textContent.match(/Wins:\\s*([\\d,]+)\\D*?Losses:\\s*([\\d,]+)/i);o[k]={t:((f.querySelector('.lolg-pr__tier')||{}).textContent||'').trim(),lp:parseInt(((f.querySelector('.lolg-pr__lp')||{}).textContent||'').replace(/\\D/g,''))||0,w:m?+m[1].replace(/,/g,''):null,l:m?+m[2].replace(/,/g,''):null,u:location.href}});location.href=${JSON.stringify(location.href.split("#")[0])}+'#'+encodeURIComponent(JSON.stringify(o))})()`;
-  return "javascript:" + encodeURIComponent(code);
-}
-$("bm").href = bookmarklet();
-
-function importHash() {
-  if (location.hash.length < 2) return;
-  let o;
-  try { o = JSON.parse(decodeURIComponent(location.hash.slice(1))); } catch { $("status").innerHTML = "<small style='color:var(--loss)'>Μη έγκυρα δεδομένα από το bookmarklet.</small>"; return; }
-  history.replaceState(null, "", location.pathname + location.search);
-  const q = o[$("queue").value] ? $("queue").value : Object.keys(o)[0];
-  const r = o[q], st = $("status");
-  if (!r) { st.innerHTML = "<small style='color:var(--loss)'>Το bookmarklet δεν βρήκε ranked στοιχεία στη σελίδα.</small>"; return; }
-  const found = {};
-  const m = r.t.match(/^(\w+)\s*(IV|III|II|I)?$/i), t = m ? TIERS.findIndex(n => n.toLowerCase() === m[1].toLowerCase()) : -1;
-  if (t >= 0) found.cur = toTotal(t, m[2] ? DIVS.indexOf(m[2].toUpperCase()) : 0, r.lp);
-  if (r.w != null) { found.w = r.w; found.l = r.l; }
-  try { $("queue").value = q; apply(found, st, r.u || S.url); } catch (e) { st.innerHTML = `<small style='color:var(--loss)'>${e.message}</small>`; }
-}
-
-async function load() {
-  const url = $("url").value.trim();
-  const st = $("status");
-  if (!/^https?:\/\/(www\.)?leagueofgraphs\.com\/(\w+\/)?summoner\//i.test(url)) {
-    st.innerHTML = "<small style='color:var(--loss)'>Βάλε link της μορφής https://www.leagueofgraphs.com/summoner/eune/Name-TAG</small>";
-    return;
-  }
-  st.innerHTML = "<small>Φόρτωση…</small>";
-  try {
-    apply(parseSummoner(await fetchHtml(url), $("queue").value), st, url);
-  } catch (e) {
-    st.innerHTML = `<small style='color:var(--loss)'>Αποτυχία ανάγνωσης (${e.message}). Άνοιξε τη σελίδα, πάτα Ctrl+U, αντίγραψε όλο το source και επικόλλησέ το στο πλαίσιο «Επικόλληση source», ή συμπλήρωσε χειροκίνητα.</small>`;
-  }
-}
-$("load").onclick = load;
-
 render();
-importHash();
-addEventListener("hashchange", importHash);
