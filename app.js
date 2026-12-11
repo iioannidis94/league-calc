@@ -2,16 +2,16 @@ const $ = id => document.getElementById(id);
 const DEFAULT_S = () => ({ cur: 0, tgt: 0, gain: 20, loss: 18, w: 0, l: 0, dodges: 0, net: 0, shield: 0, sessions: [], landing: 50, history: [], glog: [] });
 
 // Κάθε queue (solo/flex) έχει δικά του rank, στόχο, LP, W/L, ιστορικό και roster
-const QUEUES = { solo: "Solo/Duo", flex: "Flex 5v5" };
+const QUEUE_LABELS = { solo: "Solo/Duo", flex: "Flex 5v5" };
 const QFIELDS = ["cur", "tgt", "gain", "loss", "w", "l", "dodges", "net", "shield", "sessions", "history", "glog", "start", "rw", "rl", "roster"];
 
-// Το ενεργό account του summoner.html (lolSummonerAccounts) ορίζει με ποιο κλειδί αποθηκεύεται το calc state εδώ
+// Το ενεργό account (lolSummonerAccounts) ορίζει με ποιο κλειδί αποθηκεύεται το calc state εδώ
 let KEY = calcKey();
 let S = DEFAULT_S();
 function stash() { S.queues[S.q] = Object.fromEntries(QFIELDS.map(k => [k, S[k]])); }
 const save = () => { stash(); localStorage.setItem(KEY, JSON.stringify(S)); };
 
-// Αν το summoner.html βρήκε rank/LP και W/L για το ενεργό account/queue και δεν υπάρχει ακόμα αποθηκευμένο calc state,
+// Αν το import (Ctrl+U paste εδώ) βρήκε rank/LP και W/L για το ενεργό account/queue και δεν υπάρχει ακόμα αποθηκευμένο calc state,
 // τα μεταφέρει αυτόματα εδώ (χωρίς να πειράξει state που έχεις ήδη επεξεργαστεί χειροκίνητα).
 function seedFromProfile() {
   if (DB.active === "manual" || S.queues[S.q]) return;
@@ -26,7 +26,7 @@ function loadAccountState() {
   KEY = calcKey();
   S = DEFAULT_S();
   try { Object.assign(S, JSON.parse(localStorage.getItem(KEY)) || {}); } catch {}
-  if (!QUEUES[S.q]) S.q = "solo";
+  if (!QUEUE_LABELS[S.q]) S.q = "solo";
   S.queues = S.queues || {};
   seedFromProfile();
 }
@@ -299,18 +299,119 @@ $("queue").addEventListener("change", e => {
   Object.assign(S, d, S.queues[S.q] || {});
   seedFromProfile();
   S.roster = fixRoster(S.roster);
-  render(); renderRoster();
+  render(); renderRoster(); renderAnalysis();
 });
 
-// ---- Account switch (summoner.html): αλλάζει ποιο calc state (lolCalcState[:id]) διαβάζεται/γράφεται ----
+// ---- Account switch (import paste πιο κάτω): αλλάζει ποιο calc state (lolCalcState[:id]) διαβάζεται/γράφεται ----
+function onAccountSwitch() {
+  save();
+  loadAccountState();
+  S.roster = fixRoster(S.roster);
+  $("delAcct").disabled = Object.keys(DB.accounts).length < 2;
+  render(); renderRoster(); renderAnalysis();
+}
 if ($("acctSel")) {
-  fillAccountSelect($("acctSel"), () => {
-    save();
-    loadAccountState();
-    S.roster = fixRoster(S.roster);
-    render(); renderRoster();
+  fillAccountSelect($("acctSel"), onAccountSwitch);
+  $("delAcct").disabled = Object.keys(DB.accounts).length < 2;
+}
+$("delAcct").onclick = () => {
+  if (Object.keys(DB.accounts).length < 2 || !confirm(`Διαγραφή του account «${acc().label}»;`)) return;
+  const id = DB.active;
+  delete DB.accounts[id];
+  localStorage.removeItem(`lolCalcState:${id}`);
+  DB.active = Object.keys(DB.accounts)[0];
+  saveAccounts();
+  fillAccountSelect($("acctSel"), onAccountSwitch);
+  onAccountSwitch();
+};
+
+// ---- Import από leagueofgraphs (Ctrl+U): ενημερώνει rank/LP + W/L και στα δύο queues, μαζί με την ανάλυση ----
+function applyProfileToQueues(p) {
+  const defaults = () => ({ cur: 0, tgt: 0, gain: 20, loss: 18, w: 0, l: 0, dodges: 0, net: 0, shield: 0, sessions: [], history: [], glog: [], start: null, rw: 0, rl: 0, roster: null });
+  const seed = (dst, r) => {
+    if (!r) return;
+    if (r.cur != null) { dst.cur = r.cur; dst.start = r.cur; dst.tgt = Math.min(r.cur + 400, 9 * 400); }
+    if (r.w != null) { dst.rw = r.w; dst.rl = r.l || 0; }
+  };
+  ["solo", "flex"].forEach(q => {
+    const r = p.ranked[q];
+    if (q === S.q) seed(S, r);
+    else {
+      const d = Object.assign(defaults(), S.queues[q] || {});
+      seed(d, r);
+      S.queues[q] = d;
+    }
   });
 }
+$("parseHtml").onclick = () => {
+  const st = $("importStatus");
+  try {
+    const p = parseProfile($("pasteHtml").value);
+    if (!p.name && !Object.keys(p.queues).length) throw new Error("δεν βρέθηκαν στοιχεία· δεν επικόλλησες το source ή άλλαξε η σελίδα");
+    upsertAccount(p);
+    loadAccountState();
+    applyProfileToQueues(p);
+    S.roster = fixRoster(S.roster);
+    save();
+    fillAccountSelect($("acctSel"), onAccountSwitch);
+    $("delAcct").disabled = Object.keys(DB.accounts).length < 2;
+    render(); renderRoster(); renderAnalysis();
+    $("pasteHtml").value = "";
+    const fmt = r => r.cur != null ? `${label(r.cur)}${r.w != null ? ` (${r.w}W/${r.l}L)` : ""}` : (r.w != null ? `${r.w}W/${r.l}L` : "-");
+    st.innerHTML = `<small style='color:var(--win)'>Αποθηκεύτηκε: ${acc().label}. Solo/Duo: ${fmt(p.ranked.solo)} · Flex: ${fmt(p.ranked.flex)}. Η ανάλυση champions/lanes ενημερώθηκε.</small>`;
+  } catch (e) { st.innerHTML = `<small style='color:var(--loss)'>Αποτυχία (${e.message}).</small>`; }
+};
+
+// ---- Ανάλυση champions/lanes (από το import) ----
+const MIN_PICK_GAMES = 10;
+const wrColor = wr => (wr >= 0.5 ? "var(--win)" : "var(--loss)");
+const wrPct = x => (x * 100).toFixed(1) + "%";
+const kdaTxt = k => (k ? `${k.k} / ${k.d} / ${k.a}` : "-");
+let anSortKey = "wr", anSortDir = -1;
+const AN_SORTS = { name: c => c.name.toLowerCase(), games: c => c.games, wr: c => c.wr, kda: c => c.kdaRatio };
+
+function renderAnalysis() {
+  const q = queueData(S.q), box = $("analysis");
+  if (!q) {
+    box.innerHTML = "<p><small>Επικόλλησε το source ενός προφίλ παραπάνω για να δεις καλύτερα/χειρότερα picks, lanes ανά games/winrate και πρόσφατα games.</small></p>";
+    return;
+  }
+  const champs = q.champions.slice().sort((a, b) => {
+    const x = AN_SORTS[anSortKey](a), y = AN_SORTS[anSortKey](b);
+    return (x > y ? 1 : x < y ? -1 : b.games - a.games) * anSortDir;
+  });
+  const pool = q.champions.filter(c => c.games >= MIN_PICK_GAMES);
+  const byWr = pool.slice().sort((a, b) => b.wr - a.wr);
+  const pick = list => list.length ? list.map(c => `${esc(c.name)} ${wrPct(c.wr)} (${c.games}g)`).join(", ") : "-";
+  const rec = acc().profile.matches.filter(m => m.result !== "remake");
+  const recW = rec.filter(m => m.result === "win").length;
+  const head = (k, t) => `<th data-sort="${k}" style="cursor:pointer">${t}${anSortKey === k ? (anSortDir < 0 ? " ▼" : " ▲") : ""}</th>`;
+
+  box.innerHTML = `
+    <div class="grid">
+      <div class="stat"><span>Games / Winrate (${S.q === "solo" ? "Solo/Duo" : "Flex"})</span><div class="big">${q.games} · ${q.wr == null ? "-" : wrPct(q.wr)}</div></div>
+      <div class="stat"><span>Μέσο KDA</span><div class="big">${kdaTxt(q.kda)}</div></div>
+      <div class="stat"><span>CS/min (τελευταία games)</span><div class="big">${acc().profile.csMin == null ? "-" : acc().profile.csMin.toFixed(1)}</div></div>
+      <div class="stat"><span>Τελευταία ${rec.length} games</span><div class="big">${recW}W / ${rec.length - recW}L</div></div>
+    </div>
+    <p><b style="color:var(--win)">Καλύτερα picks</b> (≥${MIN_PICK_GAMES} games): ${pick(byWr.slice(0, 3))}<br>
+       <b style="color:var(--loss)">Χειρότερα picks</b>: ${pick(byWr.slice(Math.max(3, byWr.length - 3)).reverse())}</p>
+    <table><thead><tr>${head("name", "Champion")}${head("games", "Games")}<th>W / L</th>${head("wr", "Winrate")}${head("kda", "KDA")}</tr></thead>
+    <tbody>${champs.map(c => `<tr><td>${esc(c.name)}</td><td>${c.games}</td><td>${c.wins} / ${c.losses}</td><td style="color:${wrColor(c.wr)};font-weight:600">${wrPct(c.wr)}</td><td>${kdaTxt(c.kda)} (${c.kdaRatio.toFixed(2)})</td></tr>`).join("")}</tbody></table>
+    <h3>Lanes (ρόλοι) ανά games/winrate</h3>
+    <table><thead><tr><th>Lane</th><th>Games</th><th>W / L</th><th>Winrate</th></tr></thead>
+    <tbody>${q.roles.map(r => `<tr><td>${esc(r.role)}</td><td>${r.games}</td><td>${r.wins} / ${r.losses}</td><td style="color:${wrColor(r.wr)};font-weight:600">${wrPct(r.wr)}</td></tr>`).join("")}</tbody></table>
+    <h3>Πρόσφατα games</h3>
+    <table><thead><tr><th>Champion</th><th>Αποτέλεσμα</th><th>Queue</th><th>KDA</th><th>CS/min</th><th>LP</th></tr></thead>
+    <tbody>${acc().profile.matches.map(m => `<tr><td>${esc(m.champion)}</td><td style="color:${m.result === "win" ? "var(--win)" : m.result === "loss" ? "var(--loss)" : "var(--mut)"}">${{ win: "Νίκη", loss: "Ήττα", remake: "Remake" }[m.result]}</td><td>${esc(m.queue)}</td><td>${kdaTxt(m.kda)}</td><td>${m.csMin ?? "-"}</td><td>${m.lp ?? "-"}</td></tr>`).join("")}</tbody></table>`;
+  box.querySelectorAll("th[data-sort]").forEach(th => th.onclick = () => {
+    const k = th.dataset.sort;
+    anSortDir = anSortKey === k ? -anSortDir : k === "name" ? 1 : -1;
+    anSortKey = k;
+    renderAnalysis();
+  });
+}
+renderAnalysis();
 
 // ---- Streaks / tilt ----
 function renderStreak() {

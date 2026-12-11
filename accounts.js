@@ -1,4 +1,4 @@
-// Κοινά accounts για summoner.html (import/ανάλυση) και index.html (calc). Αποθηκεύονται στο localStorage.
+// Κοινά accounts για το import (Ctrl+U paste) και το calc, και τα δύο μέσα στο index.html. Αποθηκεύονται στο localStorage.
 const ACC_KEY = "lolSummonerAccounts";
 const DB = { active: "manual", accounts: {} };
 try { Object.assign(DB, JSON.parse(localStorage.getItem(ACC_KEY)) || {}); } catch {}
