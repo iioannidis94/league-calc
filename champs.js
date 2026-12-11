@@ -2,7 +2,6 @@
 // Αποθηκεύεται στο account (DB.accounts[id].champs) και δίνει συμπεράσματα για τον στόχο:
 // ποιος champion σε ανεβάζει πιο γρήγορα, ποιοι σε κρατάνε πίσω, πόσο κοστίζουν τα picks με λίγα games.
 
-const POOL_PRIOR = 15;        // games «προς τον μέσο όρο σου» για να μη μετράνε τα 3-0 σαν 100%
 const POOL_MIN = 10;          // games για να βγει συμπέρασμα για έναν champion
 const POOL_QMAP = { solo: "soloqueue", flex: "flex" };
 let poolSort = "games", poolDir = -1;
@@ -23,7 +22,7 @@ function importChampions(html) {
 }
 
 // WR «διορθωμένο» προς τον μέσο όρο σου: με λίγα games μένει κοντά στο base, με πολλά πλησιάζει το πραγματικό
-const adjWr = (c, base) => (c.wins + POOL_PRIOR * base) / (c.games + POOL_PRIOR);
+const adjWr = (c, base) => adjWrOf(c.wins, c.games, base);
 const lpPerGame = wr => wr * S.gain - (1 - wr) * S.loss;
 const signed = (x, d = 0) => (x > 0 ? "+" : x < 0 ? "−" : "") + Math.abs(x).toFixed(d);
 
@@ -34,11 +33,11 @@ function poolRows(list) {
   const avg = { cs: avgOf("csMin"), gold: avgOf("goldMin"), kda: avgOf("kdaRatio") };
   const rows = list.filter(c => c.wr != null).map(c => {
     const a = adjWr(c, base), lp = lpPerGame(a);
-    const need = remain <= 0 ? 0 : lp > 0 ? Math.ceil(remain / lp) : null;
+    const n = needFor(a, remain), need = n ? n.games : null;
     const tag = c.games >= POOL_MIN
       ? (a >= base + 0.02 && lp > 0 ? "good" : a <= base - 0.03 ? "bad" : "mid")
       : (c.games >= 3 && c.wr >= 0.6 ? "try" : "few");
-    return { ...c, adj: a, lp, need, tag, seasonLp: c.games * lpPerGame(c.wr) };
+    return { ...c, adj: a, lp, need, needW: n ? n.wins : null, tag, seasonLp: c.games * lpPerGame(c.wr) };
   });
   return { rows, base, games, avg, remain };
 }
@@ -52,10 +51,12 @@ function poolInsights({ rows, base, games, remain }) {
   if (best) {
     const tgt = remain <= 0 ? "ο στόχος έχει ήδη επιτευχθεί"
       : best.need == null ? "αλλά ούτε με αυτόν ανεβαίνεις με τα τωρινά LP/game"
-      : `στόχος (${label(S.tgt)}) σε <b>~${best.need} games</b> αν παίζεις μόνο αυτόν`;
+      : `στόχος (${label(S.tgt)}) σε <b>~${best.need} games · ${best.needW} wins</b> αν παίζεις μόνο αυτόν`;
+    const nb = needFor(base, remain);
+    if (remain > 0) out.push(`<li>Με το συνολικό WR σου (${wrPct(base)}) ο στόχος θέλει <b>${nb ? `~${nb.games} games · ${nb.wins} wins` : "∞ (δεν ανεβαίνεις)"}</b>.</li>`);
     out.push(`<li class="good">Καλύτερος για climb: ${name(best)} (${best.games}g, ${wrPct(best.wr)}) → ${signed(best.lp, 1)} LP/game, ${tgt}.</li>`);
     const alt = ok.slice(1, 3).filter(c => c.lp > 0);
-    if (alt.length) out.push(`<li>Επόμενες επιλογές: ${alt.map(c => `${name(c)} ${signed(c.lp, 1)} LP/game${c.need ? ` (~${c.need}g)` : ""}`).join(" · ")}.</li>`);
+    if (alt.length) out.push(`<li>Επόμενες επιλογές: ${alt.map(c => `${name(c)} ${signed(c.lp, 1)} LP/game${c.need ? ` (~${c.need}g · ${c.needW}W)` : ""}`).join(" · ")}.</li>`);
   }
   const bad = rows.filter(c => c.tag === "bad").sort((a, b) => a.seasonLp - b.seasonLp);
   if (bad.length) {
@@ -99,18 +100,18 @@ function renderPool() {
     </div>
     <ul class="insights">${poolInsights(d)}</ul>
     <div class="scroll tall"><table class="num pool-t">
-      <thead><tr>${th("name", "Champion")}<th></th>${th("games", "G")}${th("wr", "WR")}${th("adj", "Adj WR", "WR διορθωμένο προς τον μέσο όρο σου (λίγα games = μικρή βαρύτητα)")}${th("lp", "LP/game", "Με τα τωρινά LP ανά win/loss και το Adj WR")}${th("need", "Games για στόχο", "Αν παίζεις μόνο αυτόν")}${th("kda", "KDA")}${th("cs", "CS/m")}${th("gold", "Gold/m")}${th("mastery", "Mastery")}${th("rank", reg ? `${reg} rank` : "Rank")}</tr></thead>
+      <thead><tr>${th("name", "Champion")}<th></th>${th("games", "G")}${th("wr", "WR")}${th("adj", "Adj WR", "WR διορθωμένο προς τον μέσο όρο σου (λίγα games = μικρή βαρύτητα)")}${th("lp", "LP/game", "Με τα τωρινά LP ανά win/loss και το Adj WR")}${th("need", "Για στόχο", "Games · wins για τον στόχο αν παίζεις μόνο αυτόν")}${th("kda", "KDA")}${th("cs", "CS/m")}${th("gold", "Gold/m")}${th("mastery", "Mastery")}${th("rank", reg ? `${reg} rank` : "Rank")}</tr></thead>
       <tbody>${shown.map(c => `<tr>
         <td>${esc(c.name)}</td><td><span class="tag ${POOL_TAGS[c.tag][1]}">${POOL_TAGS[c.tag][0]}</span></td>
         <td>${c.games}</td><td style="color:${wrColor(c.wr)}">${wrPct(c.wr)}</td><td>${wrPct(c.adj)}</td>
         <td class="${c.lp > 0 ? "pos" : "neg"}">${signed(c.lp, 1)}</td>
-        <td>${d.remain <= 0 ? "-" : c.need ?? "∞"}</td>
+        <td class="goal">${d.remain <= 0 ? "✓" : c.need == null ? "∞" : `${c.need}g · ${c.needW}W`}</td>
         <td class="${rel(c.kdaRatio, d.avg.kda).trim()}">${c.kdaRatio == null ? "-" : c.kdaRatio.toFixed(2)}</td>
         <td class="${rel(c.csMin, d.avg.cs).trim()}">${c.csMin ?? "-"}</td>
         <td class="${rel(c.goldMin, d.avg.gold).trim()}">${c.goldMin == null ? "-" : Math.round(c.goldMin)}</td>
         <td>${c.mastery == null ? "-" : `${c.mastery} <small>${Math.round((c.masteryPts || 0) / 1000)}k</small>`}</td>
         <td>${c.regionalRank == null ? "-" : c.regionalRank.toLocaleString("el-GR")}</td></tr>`).join("")}</tbody></table></div>
-    <p><small>${shown.length} από ${list.length} champions (με ≥${minG} games). Adj WR: τα λίγα games «τραβιούνται» προς τον μέσο όρο σου (${POOL_PRIOR} games βάρος), για να μη βγαίνει ένα 3-0 ως 100%. LP/game και games για στόχο με τα τωρινά +${S.gain} / −${S.loss} LP. Στα KDA, CS, Gold: έντονο = πάνω από τον μέσο όρο σου, αχνό = κάτω.</small></p>`;
+    <p><small>${shown.length} από ${list.length} champions (με ≥${minG} games). Adj WR: τα λίγα games «τραβιούνται» προς τον μέσο όρο σου (${SHRINK_GAMES} games βάρος), για να μη βγαίνει ένα 3-0 ως 100%. LP/game και «Για στόχο» (games · wins) με τα τωρινά +${S.gain} / −${S.loss} LP. Στα KDA, CS, Gold: έντονο = πάνω από τον μέσο όρο σου, αχνό = κάτω.</small></p>`;
   box.querySelectorAll("th[data-ps]").forEach(t => t.onclick = () => {
     const k = t.dataset.ps;
     poolDir = poolSort === k ? -poolDir : k === "name" ? 1 : -1;

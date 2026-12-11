@@ -129,6 +129,7 @@ tbody tr:hover { background: var(--card2); }
 .pool-t td:nth-child(2) { text-align: left; }
 .pool-t td.hi { color: var(--fg); font-weight: 600; }
 .pool-t td.lo { color: var(--dim); }
+td.goal { color: var(--acc); }
 
 /* Details */
 details.card { padding: 0; }

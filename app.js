@@ -129,6 +129,7 @@ function render() {
   }
   $("tbl").innerHTML = rows.join("");
   renderExtras(remain);
+  if (analysisReady) renderAnalysis();
   if (typeof renderPool === "function") renderPool();
   save();
 }
@@ -140,6 +141,15 @@ function needFor(p, remain) {
   if (net <= 0) return null;
   const games = Math.ceil(remain / net);
   return { games, wins: Math.round(games * p) };
+}
+// WR ενός champion/lane «τραβηγμένο» προς τον μέσο όρο σου: με λίγα games μένει κοντά στο base, με πολλά ≈ πραγματικό
+const SHRINK_GAMES = 15;
+const adjWrOf = (wins, games, base) => (wins + SHRINK_GAMES * base) / (games + SHRINK_GAMES);
+// Κείμενο «games · wins» για τον στόχο με winrate p (σταθερά LP ανά win/loss)
+function goalTxt(p, remain) {
+  if (remain <= 0) return "✓";
+  const n = needFor(p, remain);
+  return n ? `${n.games}g · ${n.wins}W` : "∞";
 }
 function seasonWr() {
   const g = (S.rw || 0) + (S.rl || 0);
@@ -480,14 +490,19 @@ function renderAnalysis() {
     return;
   }
   const champs = q.champions.slice().sort((a, b) => {
-    const x = AN_SORTS[anSortKey](a), y = AN_SORTS[anSortKey](b);
+    const x = anSortKey === "goal" ? -(needFor(adjWrOf(a.wins, a.games, q.wr ?? 0.5), S.tgt - S.cur)?.games ?? 1e9) : AN_SORTS[anSortKey](a);
+    const y = anSortKey === "goal" ? -(needFor(adjWrOf(b.wins, b.games, q.wr ?? 0.5), S.tgt - S.cur)?.games ?? 1e9) : AN_SORTS[anSortKey](b);
     return (x > y ? 1 : x < y ? -1 : b.games - a.games) * anSortDir;
   });
   const pool = q.champions.filter(c => c.games >= MIN_PICK_GAMES);
   const byWr = pool.slice().sort((a, b) => b.wr - a.wr);
-  const pick = list => list.length ? list.map(c => `${esc(c.name)} <span style="color:${wrColor(c.wr)}">${wrPct(c.wr)}</span> <small>${c.games}g</small>`).join(" · ") : "-";
-  const head = (k, t) => `<th data-sort="${k}">${t}${anSortKey === k ? (anSortDir < 0 ? " ▾" : " ▴") : ""}</th>`;
+  const pick = (list, withGoal) => list.length ? list.map(c => `${esc(c.name)} <span style="color:${wrColor(c.wr)}">${wrPct(c.wr)}</span> <small>${c.games}g${withGoal ? ` → στόχος ${goal(c)}` : ""}</small>`).join(" · ") : "-";
+  const head = (k, t, tip) => `<th data-sort="${k}"${tip ? ` title="${tip}"` : ""}>${t}${anSortKey === k ? (anSortDir < 0 ? " ▾" : " ▴") : ""}</th>`;
   const maxG = Math.max(1, ...q.roles.map(r => r.games));
+  // Για στόχο: games/wins αν παίζεις μόνο αυτόν τον champion / αυτό το lane, με το (διορθωμένο) WR του
+  const base = q.wr ?? 0.5, remain = S.tgt - S.cur;
+  const adj = x => adjWrOf(x.wins, x.games, base);
+  const goal = x => goalTxt(adj(x), remain);
   const csMin = acc().profile.csMin;
 
   box.innerHTML = `
@@ -496,13 +511,15 @@ function renderAnalysis() {
       <div><span class="lbl">Μέσο KDA</span><b>${kdaTxt(q.kda)}</b></div>
       <div><span class="lbl">CS/min</span><b>${csMin == null ? "-" : csMin.toFixed(1)}</b></div>
     </div>
-    <p class="picks-line"><small>Καλύτερα (≥${MIN_PICK_GAMES}g)</small> ${pick(byWr.slice(0, 3))}</p>
+    <p class="picks-line"><small>Στόχος ${label(S.tgt)}${remain > 0 ? ` με το WR σου (${wrPct(base)})` : ""}</small> <b>${goalTxt(base, remain)}</b></p>
+    <p class="picks-line"><small>Καλύτερα (≥${MIN_PICK_GAMES}g)</small> ${pick(byWr.slice(0, 3), true)}</p>
     <p class="picks-line"><small>Χειρότερα</small> ${pick(byWr.slice(Math.max(3, byWr.length - 3)).reverse())}</p>
     <div class="an-grid">
-      <div class="scroll"><table class="num"><thead><tr>${head("name", "Champion")}${head("games", "G")}<th>W / L</th>${head("wr", "WR")}${head("kda", "KDA")}</tr></thead>
-      <tbody>${champs.map(c => `<tr><td>${esc(c.name)}</td><td>${c.games}</td><td><small>${c.wins} / ${c.losses}</small></td><td style="color:${wrColor(c.wr)}">${wrPct(c.wr)}</td><td>${c.kdaRatio.toFixed(2)}</td></tr>`).join("")}</tbody></table></div>
+      <div class="scroll"><table class="num"><thead><tr>${head("name", "Champion")}${head("games", "G")}<th>W / L</th>${head("wr", "WR")}${head("kda", "KDA")}${head("goal", "Για στόχο", "Games · wins για τον στόχο αν παίζεις μόνο αυτόν (WR διορθωμένο για λίγα games)")}</tr></thead>
+      <tbody>${champs.map(c => `<tr><td>${esc(c.name)}</td><td>${c.games}</td><td><small>${c.wins} / ${c.losses}</small></td><td style="color:${wrColor(c.wr)}">${wrPct(c.wr)}</td><td>${c.kdaRatio.toFixed(2)}</td><td class="goal">${goal(c)}</td></tr>`).join("")}</tbody></table></div>
       <div class="lanes">${q.roles.length ? q.roles.map(r => `
         <div class="lane-row"><div class="top-l"><span>${esc(r.role)}</span><span><small>${r.games}g</small> <span style="color:${wrColor(r.wr)}">${wrPct(r.wr)}</span></span></div>
+        <small>στόχος: ${goal(r)}</small>
         <div class="meter"><div style="width:${r.games / maxG * 100}%"></div></div></div>`).join("") : `<p class="empty">Χωρίς lanes</p>`}</div>
     </div>`;
   box.querySelectorAll("th[data-sort]").forEach(th => th.onclick = () => {
@@ -529,6 +546,7 @@ function renderRecent() {
       <small>${inQ.length ? "" : esc(m.queue)}</small>
       <b class="${m.lp > 0 ? "pos" : m.lp < 0 ? "neg" : ""}">${m.lp ? (m.lp > 0 ? "+" : "") + m.lp : ""}</b></div>`).join("")}</div>`;
 }
+var analysisReady = true; // var: το render() τρέχει πριν από αυτή τη γραμμή
 renderAnalysis();
 
 // ---- Streaks / tilt ----
