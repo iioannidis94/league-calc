@@ -3,166 +3,199 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
 <title>LoL Rank Calculator</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+
+<header class="top">
+  <div class="brand">LoL Calc</div>
+  <select id="acctSel" aria-label="Account"></select>
+  <div class="seg" role="group" aria-label="Queue">
+    <button data-q="solo">Solo/Duo</button><button data-q="flex">Flex</button>
+  </div>
+  <div class="spacer"></div>
+  <span class="hint">Ctrl+V οπουδήποτε = import · W / L / U</span>
+  <button class="btn" id="openImport">Import</button>
+  <button class="btn icon" id="openSettings" aria-label="Ρυθμίσεις" title="Ρυθμίσεις (S)">⚙</button>
+</header>
+
 <main>
-  <h1>LoL Rank Calculator</h1>
-
-  <section class="card">
-    <h2>Import από leagueofgraphs (Ctrl+U)</h2>
-    <p id="importStatus"><small>Άνοιξε το προφίλ σου στο leagueofgraphs, πάτα Ctrl+U, αντίγραψε όλο το source (Ctrl+A → Ctrl+C) και επικόλλησέ το εδώ. Ενημερώνει αυτόματα το rank/LP και τα W/L και στα δύο queues (Solo/Duo και Flex) παρακάτω, καθώς και την ανάλυση champions/lanes. Μπορείς πάντα να τα αλλάξεις και χειροκίνητα στα πεδία πιο κάτω.</small></p>
-    <textarea id="pasteHtml" rows="4" style="width:100%" placeholder="Επικόλληση source (Ctrl+U → Ctrl+A → Ctrl+C)"></textarea>
-    <button class="win" id="parseHtml">Ανάγνωση</button>
-    <div class="row" style="margin-top:14px">
-      <label style="flex:1">Account <select id="acctSel"></select></label>
-      <label>Queue
-        <select id="queue"><option value="solo">Solo/Duo</option><option value="flex">Flex 5v5</option></select>
-      </label>
-      <button class="loss" id="delAcct">Διαγραφή account</button>
+  <!-- Hero: η απάντηση με μια ματιά -->
+  <section class="hero">
+    <div class="kpi rank">
+      <span class="lbl">Rank → στόχος</span>
+      <div class="val"><span id="curLabel"></span> <span class="arrow">→</span> <button class="link" id="tgtLabel" title="Αλλαγή στόχου"></button></div>
+      <div class="bar"><div id="bar"></div></div>
+      <small><span id="remain">-</span><span id="winsOnly"></span></small>
+      <small id="targetWarn" class="neg"></small>
+    </div>
+    <div class="kpi main">
+      <span class="lbl">Wins για τον στόχο</span>
+      <div class="val xl" id="heroWins">-</div>
+      <small id="heroWinsSub"></small>
+    </div>
+    <div class="kpi">
+      <span class="lbl">LP ανά win · loss</span>
+      <div class="val"><span class="pos" id="heroGain"></span> <span class="sep">/</span> <span class="neg" id="heroLoss"></span></div>
+      <small id="avgInfo"></small>
+    </div>
+    <div class="kpi">
+      <span class="lbl" id="simProbLbl">Πιθανότητα</span>
+      <div class="val" id="simProb">-</div>
+      <small id="heroWr"></small>
+    </div>
+    <div class="kpi">
+      <span class="lbl">MMR vs rank</span>
+      <div class="val" id="heroMmr">-</div>
+      <small id="mmrRange"></small>
     </div>
   </section>
 
-  <section class="card">
-    <h2>Ανάλυση (champions & lanes)</h2>
-    <div id="analysis"><p><small>Επικόλλησε το source ενός προφίλ παραπάνω για να δεις καλύτερα/χειρότερα picks, lanes ανά games/winrate και πρόσφατα games.</small></p></div>
-  </section>
+  <div class="dash">
+    <!-- Session -->
+    <section class="card session">
+      <h2>Session</h2>
+      <div class="wl-btns">
+        <button class="win" id="addWin">+ Win <kbd>W</kbd></button>
+        <button class="loss" id="addLoss">+ Loss <kbd>L</kbd></button>
+      </div>
+      <label class="inline">LP που έγινε (προαιρετικό) <input id="realLp" type="number" min="1" placeholder="π.χ. 23"></label>
+      <div class="row small-btns">
+        <button class="btn" id="undo">Undo</button>
+        <button class="btn" id="dodge">Dodge −5</button>
+        <button class="btn" id="reset">Reset session</button>
+      </div>
+      <div class="mini">
+        <div><span class="lbl">W / L</span><b><span class="pos" id="w">0</span> / <span class="neg" id="l">0</span></b></div>
+        <div><span class="lbl">LP</span><b id="net">0 LP</b></div>
+        <div><span class="lbl">Dodges</span><b id="dodges">0</b></div>
+      </div>
+      <svg id="spark" class="spark" viewBox="0 0 200 40" preserveAspectRatio="none" aria-hidden="true"></svg>
+      <small id="netInfo"></small>
+      <div><span class="lbl">Streak</span> <b id="streak">-</b></div>
+      <small id="tilt" class="neg"></small>
+    </section>
 
-  <section class="card">
-    <h2>Games & εκτίμηση MMR</h2>
-    <div class="row">
-      <label>Wins (σεζόν) <input id="rw" type="number" min="0" value="0"></label>
-      <label>Losses (σεζόν) <input id="rl" type="number" min="0" value="0"></label>
-    </div>
-    <div class="grid" style="margin-top:14px">
-      <div class="stat"><span>Ranked games</span><div class="big" id="rGames">-</div></div>
-      <div class="stat"><span>Winrate</span><div class="big" id="rWr">-</div></div>
-      <div class="stat"><span>Εκτιμώμενο MMR</span><div class="big" id="mmr">-</div><small id="mmrRange"></small></div>
-      <div class="stat"><span>Wins ώσπου MMR = rank</span><div class="big" id="mmrWins">-</div></div>
-    </div>
-    <div class="row" style="margin-top:14px">
-      <label>LP MMR ανά 1 LP διαφοράς (συντελεστής) <input id="coef" type="number" min="1" value="20"></label>
-      <label>MMR ανά win <input id="mpw" type="number" min="1" value="25"></label>
-    </div>
-    <p><small>Εκτίμηση MMR: τωρινό LP + (LP/Win − LP/Loss) × 20, με LP/Win και LP/Loss τον μέσο όρο των τελευταίων 10 games που έβαλες με πραγματικά LP (ενημερώνεται σε κάθε game, με εύρος αβεβαιότητας). Αν παίρνεις περισσότερα LP ανά win απ' όσα χάνεις, το MMR σου είναι πάνω από το rank. Για τα wins υποθέτω ότι κάθε win ανεβάζει το MMR ~25 LP-ισοδύναμα. Είναι πρόχειρη εκτίμηση.</small></p>
-  </section>
+    <!-- Ανάλυση -->
+    <section class="card">
+      <h2>Champions & lanes</h2>
+      <div id="analysis"></div>
+    </section>
 
-  <section class="card">
-    <h2>Roster (3 picks ανά lane)</h2>
-    <label class="sync"><input type="checkbox" id="syncRank" checked> Το +Win/+Loss του champion ενημερώνει και το rank</label>
-    <div id="roster"></div>
-    <p><small>Λίστα και εικόνες φορτώνουν αυτόματα από το Data Dragon της Riot. Προαιρετικά μπορείς να τα έχεις τοπικά στον φάκελο <code>champions/</code> (βλ. README).</small></p>
-  </section>
+    <!-- Πρόσφατα games -->
+    <section class="card">
+      <h2>Τελευταία games</h2>
+      <div id="recent"></div>
+    </section>
+  </div>
 
-  <section class="card">
-    <h2>Τωρινό rank</h2>
-    <div class="row">
-      <label>Tier <select id="curTier"></select></label>
-      <label>Division <select id="curDiv"></select></label>
-      <label>LP <input id="curLp" type="number" min="0" value="0"></label>
-    </div>
-    <div class="row">
-      <label>Demotion shield (games που απομένουν) <input id="shield" type="number" min="0" value="0"></label>
-      <label>LP προσγείωσης μετά από πτώση tier <input id="landing" type="number" min="0" max="99" value="50"></label>
-    </div>
-    <p><small>Shield: μετά από promotion σε νέο tier (π.χ. Silver → Gold) δεν πέφτεις tier για ~10 games (3 στο Master). Μέσα σε αυτά, αν χάσεις στο 0 LP του IV, μένεις IV 0 LP. Μετά το shield, μια ήττα στο 0 LP του IV σε ρίχνει στο I του κάτω tier με 25/50/75 LP (η Riot το κρίνει από το MMR σου). Ο αριθμός games είναι από το wiki, η Riot δεν τον δημοσιεύει, οπότε ρύθμισέ τον αν χρειάζεται. Division I→IV μέσα στο ίδιο tier δεν έχει shield.</small></p>
-    <p><small>Αν αλλάξεις το rank/LP χειροκίνητα, αλλάζει η αφετηρία. Τα +Win/+Loss το ενημερώνουν αυτόματα.</small></p>
-  </section>
-
-  <section class="card">
-    <h2>Στόχος</h2>
-    <div class="row">
-      <label>Tier <select id="tgtTier"></select></label>
-      <label>Division <select id="tgtDiv"></select></label>
-      <label>LP <input id="tgtLp" type="number" min="0" value="0"></label>
-    </div>
-  </section>
-
-  <section class="card">
-    <h2>LP ανά game (συμπληρώνεται από το import, ή βάλε τα δικά σου)</h2>
-    <div class="row">
-      <label>LP ανά Win <input id="gain" type="number" min="1" value="20"></label>
-      <label>LP ανά Loss <input id="lossLp" type="number" min="1" value="18"></label>
-    </div>
-  </section>
-
-  <section class="card">
-    <h2>Progress</h2>
-    <div class="row">
-      <label>LP που έγινε στο game (προαιρετικό) <input id="realLp" type="number" min="1" placeholder="π.χ. 23"></label>
-    </div>
-    <div class="row">
-      <button class="win" id="addWin">+1 Win</button>
-      <button class="loss" id="addLoss">+1 Loss</button>
-      <button class="ghost" id="undo">Undo</button>
-      <button class="loss" id="dodge">Dodge (−5 LP)</button>
-      <button class="ghost" id="reset">Reset session</button>
-    </div>
-    <p><small id="avgInfo"></small></p>
-    <div class="grid" style="margin-top:14px">
-      <div class="stat"><span>Τωρινό</span><div class="big" id="curLabel"></div></div>
-      <div class="stat"><span>Στόχος</span><div class="big" id="tgtLabel"></div></div>
-      <div class="stat"><span>Wins / Losses (session)</span><div class="big"><span style="display:inline;color:var(--win)" id="w">0</span> / <span style="display:inline;color:var(--loss)" id="l">0</span></div></div>
-      <div class="stat"><span>Dodges (session)</span><div class="big" id="dodges">0</div></div>
-    </div>
-    <div class="grid">
-      <div class="stat"><span>LP session (από το τελευταίο reset)</span><div class="big" id="net">0 LP</div><small id="netInfo"></small></div>
-    </div>
-    <div class="grid">
-      <div class="stat"><span>Streak</span><div class="big" id="streak" style="font-size:1.1rem">-</div><small id="tilt" style="color:var(--loss)"></small></div>
-      <div class="stat"><label>Tilt warning μετά από N losses <input id="tiltN" type="number" min="1" value="3"></label></div>
-    </div>
-    <p id="targetWarn" style="color:var(--loss)"></p>
-    <div class="bar"><div id="bar"></div></div>
-    <div class="grid">
-      <div class="stat"><span>LP που απομένουν</span><div class="big" id="remain">-</div></div>
-      <div class="stat"><span>Wins χωρίς κανένα loss</span><div class="big" id="winsOnly">-</div></div>
-    </div>
-  </section>
-
-  <section class="card">
-    <h2>Προσομοίωση & στόχος με ημερομηνία</h2>
+  <!-- Λεπτομέρειες: κλειστές by default -->
+  <details class="card" id="dSim">
+    <summary>Προσομοίωση & στόχος με ημερομηνία</summary>
     <div class="row">
       <label>Winrate % (κενό = σεζόν ή 50) <input id="simWr" type="number" min="0" max="100" step="0.1"></label>
       <label>Κερδίζω X <input id="simX" type="number" min="0" value="3"></label>
-      <label>από τα επόμενα Y games <input id="simY" type="number" min="1" value="5"></label>
-    </div>
-    <p id="simResult"></p>
-    <div class="row">
-      <label>Πιθανότητα να φτάσεις τον στόχο σε N games <input id="simN" type="number" min="1" value="20"></label>
-      <div class="stat"><span>Πιθανότητα</span><div class="big" id="simProb">-</div></div>
-    </div>
-    <div class="row" style="margin-top:10px">
+      <label>από τα επόμενα Y <input id="simY" type="number" min="1" value="5"></label>
+      <label>Πιθανότητα σε N games <input id="simN" type="number" min="1" value="20"></label>
       <label>Ημερομηνία στόχου <input id="goalDate" type="date"></label>
     </div>
+    <p id="simResult"></p>
     <p id="goalInfo"></p>
-    <p><small>Η πιθανότητα βγαίνει από Monte Carlo (3000 τρεξίματα) με σταθερά LP ανά win/loss, χωρίς shields, και μετράει αν ακουμπήσεις τον στόχο ανά πάσα στιγμή μέσα στα N games.</small></p>
-  </section>
+    <p><small>Η πιθανότητα βγαίνει από Monte Carlo (3000 τρεξίματα) με σταθερά LP ανά win/loss και shields, και μετράει αν ακουμπήσεις τον στόχο μέσα στα N games.</small></p>
+  </details>
 
-  <section class="card">
-    <h2>Ιστορικό sessions</h2>
-    <small>LP ανά session</small>
-    <canvas id="chart" style="width:100%;height:180px"></canvas>
-    <small>LP ανά game (τρέχον session)</small>
-    <canvas id="chartGames" style="width:100%;height:180px"></canvas>
-    <table><thead><tr><th>Ημ/νία</th><th>W</th><th>L</th><th>Dodges</th><th>LP</th><th>Rank στο τέλος</th></tr></thead><tbody id="sessions"></tbody></table>
-    <div class="row" style="margin-top:10px">
-      <button class="ghost" id="export">Export JSON</button>
-      <label class="ghost" style="padding:10px 16px;border-radius:8px;cursor:pointer;color:var(--fg)">Import JSON<input id="import" type="file" accept="application/json" hidden></label>
-    </div>
-    <p><small>Κάθε Reset session αποθηκεύει το session με ημερομηνία. Το export κρατά όλα τα δεδομένα (και των δύο queues) σε αρχείο.</small></p>
-  </section>
-
-  <section class="card">
-    <h2>Wins που χρειάζεσαι ανά winrate</h2>
-    <table>
+  <details class="card" id="dTable">
+    <summary>Wins που χρειάζεσαι ανά winrate</summary>
+    <table class="num">
       <thead><tr><th>Winrate</th><th>LP/game</th><th>Games</th><th>Wins</th><th>Losses</th></tr></thead>
       <tbody id="tbl"></tbody>
     </table>
-    <p><small>Προσέγγιση: 100 LP ανά division, χωρίς promo series (η Riot τα έχει καταργήσει). Δεν περιλαμβάνει τα demotion shields στους υπολογισμούς του πίνακα. Master+ = συνεχόμενα LP πάνω από 2800.</small></p>
-  </section>
+    <p><small>100 LP ανά division, χωρίς promo series. Ο πίνακας δεν περιλαμβάνει τα demotion shields. Master+ = συνεχόμενα LP πάνω από 2800.</small></p>
+  </details>
+
+  <details class="card" id="dHist">
+    <summary>Ιστορικό sessions</summary>
+    <div class="charts">
+      <div><small>LP ανά session</small><canvas id="chart" height="160"></canvas></div>
+      <div><small>LP ανά game (τρέχον session)</small><canvas id="chartGames" height="160"></canvas></div>
+    </div>
+    <table class="num"><thead><tr><th>Ημ/νία</th><th>W</th><th>L</th><th>Dodges</th><th>LP</th><th>Rank στο τέλος</th></tr></thead><tbody id="sessions"></tbody></table>
+  </details>
+
+  <details class="card" id="dMmr">
+    <summary>Σεζόν & MMR</summary>
+    <div class="mini">
+      <div><span class="lbl">Ranked games</span><b id="rGames">-</b></div>
+      <div><span class="lbl">Winrate</span><b id="rWr">-</b></div>
+      <div><span class="lbl">Εκτιμώμενο MMR</span><b id="mmr">-</b></div>
+      <div><span class="lbl">Wins ώσπου MMR = rank</span><b id="mmrWins">-</b></div>
+    </div>
+    <p><small>Εκτίμηση MMR: τωρινό LP + (LP/Win − LP/Loss) × συντελεστής. Αν παίρνεις περισσότερα LP ανά win απ' όσα χάνεις, το MMR σου είναι πάνω από το rank. Είναι πρόχειρη εκτίμηση.</small></p>
+  </details>
+
+  <details class="card" id="dRoster">
+    <summary>Roster (3 picks ανά lane)</summary>
+    <label class="sync"><input type="checkbox" id="syncRank" checked> Το +Win/+Loss του champion ενημερώνει και το rank</label>
+    <div id="roster"></div>
+    <p><small>Λίστα και εικόνες από το Data Dragon της Riot, ή τοπικά από τον φάκελο <code>champions/</code> (βλ. README).</small></p>
+  </details>
 </main>
+
+<div id="toast" class="toast" role="status" hidden></div>
+
+<!-- Import -->
+<dialog id="importDlg" class="modal">
+  <form method="dialog" class="dlg-head"><h2>Import από leagueofgraphs</h2><button class="btn icon" aria-label="Κλείσιμο">✕</button></form>
+  <p id="importStatus"><small>Άνοιξε το προφίλ σου στο leagueofgraphs, πάτα Ctrl+U, Ctrl+A → Ctrl+C και επικόλλησε εδώ (ή πάτα Ctrl+V οπουδήποτε στη σελίδα). Ενημερώνει rank/LP, W/L, LP ανά game και την ανάλυση και στα δύο queues.</small></p>
+  <textarea id="pasteHtml" rows="8" placeholder="Επικόλληση source"></textarea>
+  <div class="row"><button class="win" id="parseHtml">Ανάγνωση</button></div>
+</dialog>
+
+<!-- Ρυθμίσεις -->
+<dialog id="settingsDlg" class="drawer">
+  <form method="dialog" class="dlg-head"><h2>Ρυθμίσεις</h2><button class="btn icon" aria-label="Κλείσιμο">✕</button></form>
+
+  <h3>Τωρινό rank</h3>
+  <div class="row">
+    <label>Tier <select id="curTier"></select></label>
+    <label>Division <select id="curDiv"></select></label>
+    <label>LP <input id="curLp" type="number" min="0" value="0"></label>
+  </div>
+  <h3>Στόχος</h3>
+  <div class="row">
+    <label>Tier <select id="tgtTier"></select></label>
+    <label>Division <select id="tgtDiv"></select></label>
+    <label>LP <input id="tgtLp" type="number" min="0" value="0"></label>
+  </div>
+  <h3>LP ανά game</h3>
+  <div class="row">
+    <label>LP ανά Win <input id="gain" type="number" min="1" value="20"></label>
+    <label>LP ανά Loss <input id="lossLp" type="number" min="1" value="18"></label>
+  </div>
+  <p><small>Συμπληρώνονται από το import (μέσος όρος των πρόσφατων games με LP) ή από τα πραγματικά LP που γράφεις στο session.</small></p>
+  <h3>Shield & πτώση tier</h3>
+  <div class="row">
+    <label>Demotion shield (games) <input id="shield" type="number" min="0" value="0"></label>
+    <label>LP προσγείωσης <input id="landing" type="number" min="0" max="99" value="50"></label>
+  </div>
+  <p><small>Μετά από promotion σε νέο tier δεν πέφτεις tier για ~10 games (3 στο Master). Μετά το shield, μια ήττα στο 0 LP του IV σε ρίχνει στο I του κάτω tier με 25/50/75 LP.</small></p>
+  <h3>Σεζόν & MMR</h3>
+  <div class="row">
+    <label>Wins σεζόν <input id="rw" type="number" min="0" value="0"></label>
+    <label>Losses σεζόν <input id="rl" type="number" min="0" value="0"></label>
+    <label>Συντελεστής MMR <input id="coef" type="number" min="1" value="20"></label>
+    <label>MMR ανά win <input id="mpw" type="number" min="1" value="25"></label>
+    <label>Tilt μετά από N losses <input id="tiltN" type="number" min="1" value="3"></label>
+  </div>
+  <h3>Δεδομένα</h3>
+  <div class="row">
+    <button class="btn" id="export">Export JSON</button>
+    <label class="btn">Import JSON<input id="import" type="file" accept="application/json" hidden></label>
+    <button class="btn danger" id="delAcct">Διαγραφή account</button>
+  </div>
+</dialog>
 
 <script src="rank.js"></script>
 <script src="parser.js"></script>

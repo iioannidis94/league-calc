@@ -29,14 +29,43 @@ node scripts/fetch-champions.mjs
 - **Ιστορικό:** κάθε Reset session αποθηκεύει το session με ημερομηνία (W/L, dodges, LP, rank), γράφημα LP ανά session, Export/Import JSON, streaks και tilt warning μετά από N losses.
 - **Ποιότητα:** `rank.js` με τις καθαρές συναρτήσεις (rank/LP, κανόνες πτώσης, shield), unit tests στο `tests/` (`npm install` μία φορά για το jsdom, μετά `npm test`· το `tests/parser.test.js` τρέχει τον parser πάνω στο `tests/profile.html`), προειδοποίηση όταν ο στόχος είναι ≤ τωρινό rank.
 - **MMR εύρος:** «από έως» LP διαφοράς MMR − rank, και γράφημα LP ανά game στο τρέχον session.
-- **Import από leagueofgraphs (μία σελίδα, `index.html`):** στην κορυφή της κεντρικής σελίδας, Ctrl+U στο προφίλ σου στο leagueofgraphs, αντιγραφή όλου του source και επικόλληση στο πλαίσιο (μόνο paste, χωρίς fetch/proxies). Ενημερώνει αυτόματα rank/LP και W/L και στα δύο queues (Solo/Duo + Flex) ταυτόχρονα, καθώς και την ανάλυση champions/lanes· τα πεδία παραμένουν πάντα επεξεργάσιμα με το χέρι. Ο parser (`parser.js`, `parseProfile`) διαβάζει: rank/LP και W/L ανά queue, ανά queue (Solo, Flex κ.λπ.) games/win rate/μέσο KDA, champions (games, W/L, win rate, KDA), ρόλους, τα τελευταία matches (αποτέλεσμα, KDA, CS, CS/min, KP, LP) και μέσο CS/min. Οι selectors είναι τεκμηριωμένοι στην αρχή του `parser.js`.
+- **Import από leagueofgraphs (μία σελίδα, `index.html`):** κουμπί Import ή Ctrl+V οπουδήποτε στη σελίδα, Ctrl+U στο προφίλ σου στο leagueofgraphs, αντιγραφή όλου του source και επικόλληση στο πλαίσιο (μόνο paste, χωρίς fetch/proxies). Ενημερώνει αυτόματα rank/LP και W/L και στα δύο queues (Solo/Duo + Flex) ταυτόχρονα, καθώς και την ανάλυση champions/lanes· τα πεδία παραμένουν πάντα επεξεργάσιμα με το χέρι. Ο parser (`parser.js`, `parseProfile`) διαβάζει: rank/LP και W/L ανά queue, ανά queue (Solo, Flex κ.λπ.) games/win rate/μέσο KDA, champions (games, W/L, win rate, KDA), ρόλους, τα τελευταία matches (αποτέλεσμα, KDA, CS, CS/min, KP, LP) και μέσο CS/min. Οι selectors είναι τεκμηριωμένοι στην αρχή του `parser.js`.
 - **Πολλά accounts:** κάθε paste αποθηκεύεται ως ξεχωριστό account (όνομα#tag + region) στο `localStorage`, με dropdown εναλλαγής και διαγραφή. Το calc και η ανάλυση δουλεύουν ανά account.
 - **Ανάλυση:** καλύτερα/χειρότερα picks (≥10 games), πίνακας champions (ταξινομείται με κλικ στην επικεφαλίδα) με πράσινο/κόκκινο ανά win rate, lanes ανά games/winrate, πρόσφατα games — όλα σε μία κάρτα στην κεντρική σελίδα για γρήγορο overview.
 - **UX:** μεγαλύτερα κουμπιά σε κινητό, Dodge (−5 LP), LP session με χρώμα.
 
+## Layout (dashboard)
+Η σελίδα πιάνει όλη την οθόνη και είναι στημένη για «με μια ματιά»:
+- **Top bar:** account, Solo/Duo ↔ Flex, Import και ⚙ Ρυθμίσεις.
+- **Hero:** rank → στόχος με progress, **wins για τον στόχο** στο WR της σεζόν (και στο 50% / 55%), LP ανά win/loss, πιθανότητα σε N games, MMR vs rank.
+- **Grid:** Session (+Win/+Loss, LP session, sparkline, streak) · Champions & lanes · Τελευταία games (W/L strip με LP).
+- **Κλειστά by default:** προσομοίωση, πίνακας wins ανά winrate, ιστορικό sessions, σεζόν & MMR, roster.
+- **Ρυθμίσεις (drawer):** τωρινό rank, στόχος, LP ανά game, shield, σεζόν/MMR, export/import, διαγραφή account. Κλικ στον στόχο στο hero τον ανοίγει κατευθείαν.
+
+Συντομεύσεις: **Ctrl+V οπουδήποτε** με το source του leagueofgraphs = import, `W` / `L` = +Win / +Loss, `U` = Undo, `I` = Import, `S` = Ρυθμίσεις.
+
+Απόδοση: χωρίς frameworks/βιβλιοθήκες, το Monte Carlo τρέχει εκτός του click και μόνο όταν αλλάξουν οι παράμετροι, τα γραφήματα του ιστορικού ζωγραφίζονται μόνο όταν είναι ανοιχτά, οι εικόνες champions φορτώνουν lazy.
+
 ## Τι μένει
-- Μεταβλητά LP ανά game (το gain να αλλάζει καθώς το MMR πλησιάζει το rank). Η προσομοίωση χρησιμοποιεί σταθερό gain/loss.
-- Demotion shields στον πίνακα «Wins ανά winrate» (στην πιθανότητα και στο +Win/+Loss ήδη λαμβάνονται υπόψη).
-- Πεδίο champion ανά game και πίνακας KDA (το roster μετράει μόνο W/L).
-- Επιλογή γλώσσας EL/EN, διαχωρισμός Master/Grandmaster/Challenger με πραγματικά όρια, πολλά προφίλ.
-- Πλήρες σπάσιμο του `app.js` σε modules (UI / storage). Οι υπολογισμοί rank βρίσκονται ήδη στο `rank.js`.
+### Γρήγορα stats
+- Χρόνος για τον στόχο: games × μέση διάρκεια game (από το import) → «~6 ώρες για Diamond».
+- «Χρειάζεσαι ≥ X W στα επόμενα 20» ως εναλλακτική διατύπωση στο hero.
+- Badge για το demotion shield («προστατευμένος για 4 games») και demotion shields στον πίνακα «Wins ανά winrate».
+- Επιλογή WR για το hero (σεζόν / τελευταία 20 / custom) με ένα κλικ.
+
+### Import / δεδομένα
+- Το import να γεμίζει και το ιστορικό games (W/L + LP) ώστε sparkline, streaks και MMR εύρος να δουλεύουν από την πρώτη στιγμή.
+- Μεταβλητά LP: τάση του gain/loss από τα πρόσφατα games (ανεβαίνει/πέφτει) και χρήση της στην προσομοίωση αντί για σταθερό gain/loss.
+- Diff μεταξύ δύο imports: «από το προηγούμενο paste: +3W 1L, +38 LP».
+- Champion ανά game στο +Win/+Loss (από το roster) και KDA ανά champion.
+
+### Ανάλυση
+- Πρόταση pick στο hero: καλύτερο champion ανά lane με αρκετά games.
+- Winrate ανά ώρα/μέρα, αν ο parser βγάλει timestamps από τα matches.
+- Tilt: WR μετά από 2+ losses στη σειρά, για να φαίνεται πότε αξίζει διάλειμμα.
+
+### Ποιότητα / UX
+- PWA (manifest + service worker) για άνοιγμα σαν app και offline.
+- Επιλογή γλώσσας EL/EN, διαχωρισμός Master/Grandmaster/Challenger με πραγματικά όρια.
+- Σπάσιμο του `app.js` σε ES modules (`ui/`, `storage.js`, `calc.js`), χωρίς build. Οι υπολογισμοί rank βρίσκονται ήδη στο `rank.js`.
+- Ενημέρωση μόνο των κομματιών που αλλάζουν στο `render()` αντί για όλη τη σελίδα.
