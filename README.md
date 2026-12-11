@@ -7,6 +7,8 @@
 - Wins/losses που χρειάζονται ανά winrate, με βάση τα LP ανά win/loss που βάζεις.
 - Κουμπιά +Win / +Loss / Undo με progress bar.
 - Wins/losses σεζόν, winrate και πρόχειρη εκτίμηση MMR.
+- Dodge (−5 LP), LP του session (πράσινο/κόκκινο) και Reset session που κρατάει τα LP.
+- Demotion shield: μετά από promotion σε tier (~10 games, 3 στο Master) δεν πέφτεις tier στο 0 LP. Μέσα στο tier οι ήττες στο 0 LP ρίχνουν division αμέσως (τα LP μεταφέρονται). Μετά το shield, η πτώση tier προσγειώνει στο I του κάτω tier με ρυθμιζόμενα LP (25/50/75). Δεν υπάρχουν promo series.
 - Επιλογή queue (Solo/Duo ή Flex): κάθε queue έχει ξεχωριστό rank, στόχο, LP, W/L, ιστορικό και roster.
 
 ## Roster champions
@@ -21,39 +23,20 @@ node scripts/fetch-champions.mjs
 
 Δημιουργεί `champions/champions.json` και `champions/img/<Champion>.png`. Κάνε commit τον φάκελο `champions/`. Το site χρειάζεται server (GitHub Pages ή π.χ. `npx serve`), όχι άνοιγμα του αρχείου με διπλό κλικ.
 
-## Πλάνο βελτίωσης
+## Τι έχει γίνει από το πλάνο
+- **MMR:** αυτόματος μέσος όρος LP/Win και LP/Loss από τα τελευταία 10 games με πραγματικά LP, ρυθμιζόμενος συντελεστής (LP ανά 1 LP διαφοράς) και MMR ανά win, εύρος αβεβαιότητας (±LP).
+- **Πρόοδος:** demotion shields και κανόνες πτώσης (δεν υπάρχουν promo series στο παιχνίδι), προσομοίωση «κερδίζω X από τα επόμενα Y», πιθανότητα να φτάσεις τον στόχο σε N games (Monte Carlo), games/μέρα για στόχο με ημερομηνία.
+- **Ιστορικό:** κάθε Reset session αποθηκεύει το session με ημερομηνία (W/L, dodges, LP, rank), γράφημα LP ανά session, Export/Import JSON, streaks και tilt warning μετά από N losses.
+- **Ποιότητα:** `rank.js` με τις καθαρές συναρτήσεις (rank/LP, κανόνες πτώσης, shield), unit tests στο `tests/` (`npm install` μία φορά για το jsdom, μετά `node --test tests/`· το `tests/parser.test.js` τρέχει τον parser πάνω στο `tests/profile.html`), προειδοποίηση όταν ο στόχος είναι ≤ τωρινό rank.
+- **MMR εύρος:** «από έως» LP διαφοράς MMR − rank, και γράφημα LP ανά game στο τρέχον session.
+- **Import από leagueofgraphs (`summoner.html`):** Ctrl+U στη σελίδα summoner, αντιγραφή όλου του source και επικόλληση στο πλαίσιο (μόνο paste, χωρίς fetch/proxies). Ο parser (`parser.js`, `parseProfile`) διαβάζει: rank/LP και W/L ανά queue, ανά queue (Solo, Flex κ.λπ.) games/win rate/μέσο KDA, champions (games, W/L, win rate, KDA), ρόλους, τα τελευταία matches (αποτέλεσμα, KDA, CS, CS/min, KP, LP) και μέσο CS/min. Οι selectors είναι τεκμηριωμένοι στην αρχή του `parser.js`.
+- **Πολλά accounts:** κάθε paste αποθηκεύεται ως ξεχωριστό account (όνομα#tag + region) στο `localStorage`, με dropdown εναλλαγής και διαγραφή. Το calc και η ανάλυση δουλεύουν ανά account.
+- **Ανάλυση:** πίνακας champions (ταξινομείται με κλικ στην επικεφαλίδα) με πράσινο/κόκκινο ανά win rate, καλύτερα/χειρότερα picks (≥10 games), ρόλοι, πρόσφατα games. Στο calc μπορείς να διαλέξεις ως win rate πρόβλεψης το συνολικό ranked ή ενός champion/ρόλου· εμφανίζεται και ως γραμμή στον πίνακα «Games ανά winrate».
+- **UX:** μεγαλύτερα κουμπιά σε κινητό, Dodge (−5 LP), LP session με χρώμα.
 
-### 1. Πιο ακριβής εκτίμηση MMR
-- Να καταγράφεται το πραγματικό LP που έπαιρνες/έχανες σε κάθε game (στο history), και το LP/Win και LP/Loss να υπολογίζονται από τον μέσο όρο των τελευταίων ~10 games αντί να μπαίνουν με το χέρι.
-- Να γίνει ρυθμιζόμενος ο συντελεστής (τώρα 20 LP ανά 1 LP διαφοράς) και τα ~25 MMR ανά win, ώστε να βαθμονομούνται με δικά σου δεδομένα.
-- Να δείχνει εύρος (π.χ. «−60 έως −20») και όχι μία τιμή, γιατί είναι εκτίμηση.
-
-### 2. Καλύτερος υπολογισμός προόδου
-- Promo series (BO3/BO5) και demotion shields.
-- Μεταβλητά LP ανά game: το gain να αλλάζει καθώς το MMR πλησιάζει το rank, αντί για σταθερή τιμή.
-- Προσομοίωση «αν κερδίσω Χ από τα επόμενα Υ games» και πιθανότητα να φτάσεις τον στόχο σε Ν games (binomial/Monte Carlo).
-- Στόχος με ημερομηνία: πόσα games/μέρα χρειάζονται.
-
-### 3. Ιστορικό και στατιστικά (όλα χειροκίνητα)
-- Αποθήκευση session history με ημερομηνία και γράφημα LP στον χρόνο.
-- Προαιρετικό πεδίο champion ανά game και πίνακας winrate/KDA ανά champion από τα δικά σου entries.
-- Export/import σε JSON ώστε να μην χάνονται τα δεδομένα αν καθαρίσει ο browser.
-- Streaks (win/loss) και προειδοποίηση tilt μετά από Ν losses.
-
-### 4. UX
-- Λειτουργία για κινητό (μεγάλα κουμπιά +Win/+Loss).
-- Επιλογή γλώσσας (EL/EN).
-- Διαχωρισμός Master/Grandmaster/Challenger με τα πραγματικά όρια LP.
-- Πολλά προφίλ/accounts.
-
-### 5. Ποιότητα κώδικα
-- Σπάσιμο του `app.js` σε modules (υπολογισμοί / UI / storage).
-- Unit tests για τις συναρτήσεις `fromTotal`, `toTotal` και τους υπολογισμούς games.
-- Έλεγχος εισόδων (π.χ. στόχος χαμηλότερα από το τωρινό).
-
-## Σειρά προτεραιότητας
-1. Καταγραφή LP ανά game + αυτόματος μέσος όρος LP/Win και LP/Loss.
-2. Export/import JSON.
-3. Γράφημα LP στον χρόνο.
-4. Προσομοίωση πιθανότητας να φτάσεις τον στόχο.
-5. Promo series.
+## Τι μένει
+- Μεταβλητά LP ανά game (το gain να αλλάζει καθώς το MMR πλησιάζει το rank). Η προσομοίωση χρησιμοποιεί σταθερό gain/loss.
+- Demotion shields στον πίνακα «Wins ανά winrate» (στην πιθανότητα και στο +Win/+Loss ήδη λαμβάνονται υπόψη).
+- Πεδίο champion ανά game και πίνακας KDA (το roster μετράει μόνο W/L).
+- Επιλογή γλώσσας EL/EN, διαχωρισμός Master/Grandmaster/Challenger με πραγματικά όρια, πολλά προφίλ.
+- Πλήρες σπάσιμο του `app.js` σε modules (UI / storage). Οι υπολογισμοί rank βρίσκονται ήδη στο `rank.js`.
