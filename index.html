@@ -12,11 +12,12 @@
 <header class="top">
   <div class="brand">LoL Calc</div>
   <select id="acctSel" aria-label="Account"></select>
+  <button class="btn" id="openSummoners" title="Όλοι οι summoners (A)">Summoners</button>
   <div class="seg" role="group" aria-label="Queue">
     <button data-q="solo">Solo/Duo</button><button data-q="flex">Flex</button>
   </div>
   <div class="spacer"></div>
-  <span class="hint">Ctrl+V οπουδήποτε = import · W / L / U</span>
+  <span class="hint">Ctrl+V οπουδήποτε = import · W / L / U · A = summoners</span>
   <button class="btn" id="openImport">Import</button>
   <button class="btn icon" id="openSettings" aria-label="Ρυθμίσεις" title="Ρυθμίσεις (S)">⚙</button>
 </header>
@@ -159,6 +160,21 @@
   <div class="row"><button class="win" id="parseHtml">Ανάγνωση</button></div>
 </dialog>
 
+<!-- Summoners -->
+<dialog id="sumDlg" class="modal wide">
+  <form method="dialog" class="dlg-head"><h2>Summoners</h2><button class="btn icon" aria-label="Κλείσιμο">✕</button></form>
+  <div class="row sum-bar">
+    <button class="win" id="sumAdd">+ Προσθήκη summoner</button>
+    <div class="seg" role="group" aria-label="Queue"><button data-sq="solo" class="on">Solo/Duo</button><button data-sq="flex">Flex</button></div>
+    <div class="spacer"></div>
+    <button class="btn" id="sumBackup">Backup όλων</button>
+    <label class="btn">Επαναφορά<input id="sumRestore" type="file" accept="application/json" hidden></label>
+  </div>
+  <div id="sumList"></div>
+  <p><small id="sumStore"></small> · <small id="sumPersist"></small> <button class="link" id="sumPersistBtn" hidden>Ζήτα μόνιμη αποθήκευση</button></p>
+  <p><small>Κάθε summoner κρατά τα δικά του: προφίλ, champion pool, rank, στόχο, LP ανά game, sessions και ιστορικό, μόνο σε αυτόν τον browser. Τα δεδομένα δεν φεύγουν από τον υπολογιστή σου. Για άλλη συσκευή ή για σιγουριά, κάνε «Backup όλων» και «Επαναφορά» από το αρχείο. «Για στόχο»: wins (games) με το WR σεζόν και τα LP/game κάθε summoner.</small></p>
+</dialog>
+
 <!-- Ρυθμίσεις -->
 <dialog id="settingsDlg" class="drawer">
   <form method="dialog" class="dlg-head"><h2>Ρυθμίσεις</h2><button class="btn icon" aria-label="Κλείσιμο">✕</button></form>
@@ -197,8 +213,8 @@
   </div>
   <h3>Δεδομένα</h3>
   <div class="row">
-    <button class="btn" id="export">Export JSON</button>
-    <label class="btn">Import JSON<input id="import" type="file" accept="application/json" hidden></label>
+    <button class="btn" id="export">Backup όλων</button>
+    <label class="btn">Επαναφορά backup<input id="import" type="file" accept="application/json" hidden></label>
     <button class="btn danger" id="delAcct">Διαγραφή account</button>
   </div>
 </dialog>
@@ -208,5 +224,6 @@
 <script src="accounts.js"></script>
 <script src="app.js"></script>
 <script src="champs.js"></script>
+<script src="summoners.js"></script>
 </body>
 </html>
