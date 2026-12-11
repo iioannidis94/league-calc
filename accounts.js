@@ -15,7 +15,7 @@ function upsertAccount(p) {
   if (!p.name) throw new Error("δεν βρέθηκε όνομα summoner· επικόλλησε το source της σελίδας προφίλ");
   const id = `${p.name}#${p.tag}@${p.region}`.toLowerCase();
   const label = `${p.name}#${p.tag}` + (p.region ? ` (${p.region.toUpperCase()})` : "");
-  DB.accounts[id] = { id, label, profile: { queues: p.queues, matches: p.matches, csMin: p.csMin, ranked: p.ranked, lp: p.lp, stamp: Date.now() } };
+  DB.accounts[id] = { ...DB.accounts[id], id, label, profile: { queues: p.queues, matches: p.matches, csMin: p.csMin, ranked: p.ranked, lp: p.lp, stamp: Date.now() } };
   DB.active = id;
   saveAccounts();
 }

@@ -58,3 +58,18 @@ test("lpFromMatches: averages per queue, newest first, max n", () => {
   assert.deepStrictEqual(r.solo, { nw: 2, nl: 1, gain: 23, loss: 15 });
   assert.deepStrictEqual(r.flex, { nw: 0, nl: 1, loss: 18 });
 });
+
+test("champions page: identity, queues and per-champion stats", () => {
+  const { parseChampions, isChampionsPage } = require("../parser.js");
+  const ch = fs.readFileSync(path.join(__dirname, "champions.html"), "utf8");
+  assert.ok(isChampionsPage(ch));
+  assert.ok(!isChampionsPage(html));
+  const c = parseChampions(ch, DP);
+  assert.deepStrictEqual([c.name, c.tag, c.region], ["BronziesHD", "MiDiF", "eune"]);
+  assert.strictEqual(c.queues.soloqueue.length, 81);
+  assert.strictEqual(c.queues.soloqueue.reduce((s, x) => s + x.games, 0), 797);
+  const l = c.queues.soloqueue.find(x => x.name === "Lissandra");
+  assert.deepStrictEqual([l.key, l.games, l.wins, l.csMin, l.goldMin, l.regionalRank, l.mastery], [127, 384, 217, 6.6, 425.6, 213, 59]);
+  assert.deepStrictEqual(l.kda, { k: 8.4, d: 7, a: 9.7 });
+  assert.strictEqual(c.queues.arena[0].csMin, null); // το arena δεν έχει στήλη CS
+});

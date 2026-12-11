@@ -46,6 +46,13 @@ node scripts/fetch-champions.mjs
 
 Απόδοση: χωρίς frameworks/βιβλιοθήκες, το Monte Carlo τρέχει εκτός του click και μόνο όταν αλλάξουν οι παράμετροι, τα γραφήματα του ιστορικού ζωγραφίζονται μόνο όταν είναι ανοιχτά, οι εικόνες champions φορτώνουν lazy.
 
+## Champion pool (paste της σελίδας Champions)
+Στο leagueofgraphs άνοιξε το tab **Champions** του προφίλ σου, Ctrl+U → Ctrl+A → Ctrl+C και Ctrl+V στη σελίδα (ή στο Import). Το site καταλαβαίνει μόνο του αν είναι η σελίδα προφίλ ή η σελίδα champions, και τα δύο αποθηκεύονται στο ίδιο account.
+
+Ο parser (`parseChampions` στο `parser.js`) διαβάζει ανά queue: games, winrate, μέσο K/D/A, CS/min, Gold/min, pentakills, rank στον champion (παγκόσμιο και region) και mastery. Η κάρτα «Champion pool» δείχνει για το τρέχον queue:
+- **Συμπεράσματα:** καλύτερος champion για climb (LP/game και games για τον στόχο αν παίζεις μόνο αυτόν), ποιοι σε κρατάνε πίσω (και πόσα LP κόστισαν στη σεζόν), WR των champions με λιγότερα από 5 games, πόσο συγκεντρωμένο είναι το pool, ποιοι αξίζουν περισσότερα games.
+- **Πίνακας** που ταξινομείται, με «Adj WR». Τα λίγα games τραβιούνται προς τον μέσο όρο σου (βάρος 15 games), ώστε ένα 3-0 να μη μετράει σαν 100%. Ο πίνακας έχει επίσης LP/game και games για στόχο με τα τωρινά LP ανά win/loss, και KDA/CS/Gold σε σχέση με τον μέσο όρο σου.
+
 ## Τι μένει
 ### Γρήγορα stats
 - Χρόνος για τον στόχο: games × μέση διάρκεια game (από το import) → «~6 ώρες για Diamond».
