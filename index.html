@@ -44,8 +44,8 @@
       <small id="heroWinsSub"></small>
     </div>
     <div class="kpi">
-      <span class="lbl">LP ανά win · loss</span>
-      <div class="val"><span class="pos" id="heroGain"></span> <span class="sep">/</span> <span class="neg" id="heroLoss"></span></div>
+      <span class="lbl">LP ανά win · loss <small>(γράψε τα)</small></span>
+      <div class="val lp-edit"><label class="pos" title="LP ανά win (γράψε το αν δεν βρέθηκε)">+<input id="heroGain" type="number" min="1" inputmode="numeric" aria-label="LP ανά win"></label> <span class="sep">/</span> <label class="neg" title="LP ανά loss (γράψε το αν δεν βρέθηκε)">−<input id="heroLoss" type="number" min="1" inputmode="numeric" aria-label="LP ανά loss"></label></div>
       <small id="avgInfo"></small>
       <small id="lpTrend"></small>
     </div>
@@ -226,7 +226,7 @@
     <label>LP ανά Win <input id="gain" type="number" min="1" value="20"></label>
     <label>LP ανά Loss <input id="lossLp" type="number" min="1" value="18"></label>
   </div>
-  <p><small>Συμπληρώνονται από το import (μέσος όρος των πρόσφατων games με LP) ή από τα πραγματικά LP που γράφεις στο session.</small></p>
+  <p><small>Συμπληρώνονται από το import (μέσος όρος των πρόσφατων games με LP) ή από τα πραγματικά LP που γράφεις στο session. Αν τα γράψεις εδώ ή στο hero, κρατιούνται για αυτό το queue και το import δεν τα αλλάζει.</small></p>
   <h3>Shield & πτώση tier</h3>
   <div class="row">
     <label>Demotion shield (games) <input id="shield" type="number" min="0" value="0"></label>
