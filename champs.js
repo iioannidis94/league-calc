@@ -15,7 +15,7 @@ function importChampions(html) {
   const label = `${p.name}#${p.tag}` + (p.region ? ` (${p.region.toUpperCase()})` : "");
   const queues = Object.fromEntries(Object.entries(p.queues).filter(([, l]) => l.length));
   save();
-  DB.accounts[id] = { profile: null, ...DB.accounts[id], id, label, champs: { queues, stamp: Date.now() } };
+  DB.accounts[id] = { ...(DB.accounts[id] || newAccount(id, label)), id, label, champs: { queues, stamp: Date.now() } };
   DB.active = id;
   saveAccounts();
   return { label, solo: queues.soloqueue?.length || 0, flex: queues.flex?.length || 0 };

@@ -169,6 +169,19 @@ dialog::backdrop { background: rgba(0, 0, 0, .55); }
 .drawer { margin: 0 0 0 auto; height: 100vh; max-height: 100vh; width: min(460px, 100vw); border-radius: 0; border-width: 0 0 0 1px; overflow-y: auto; }
 .drawer .row > label { flex: 1 1 110px; }
 
+/* Summoners */
+.modal.wide { width: min(1400px, 96vw); }
+.sum-bar { margin-bottom: 12px; align-items: center; }
+.sum-t td, .sum-t th { vertical-align: middle; }
+.sum-t tr.on { background: var(--card2); }
+.sum-t td.hi { color: var(--acc); font-weight: 600; }
+.sum-t select { padding: 3px 6px; font-size: .8rem; }
+.sum-t .acts { text-align: right; white-space: nowrap; }
+.sum-t td.wrap { white-space: normal; min-width: 130px; }
+.sum-t td.wrap small { display: block; }
+.sum-t .acts button { padding: 4px 8px; font-size: .78rem; margin-left: 4px; }
+.sum-bar > label.btn { flex: none; }
+
 /* Toast */
 .toast { position: fixed; right: 20px; bottom: 20px; max-width: min(520px, 90vw); background: var(--card2); border: 1px solid var(--line2); border-left: 3px solid var(--win); padding: 10px 14px; border-radius: 8px; font-size: .85rem; z-index: 20; }
 .toast.err { border-left-color: var(--loss); }

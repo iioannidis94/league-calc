@@ -9,7 +9,15 @@ const QFIELDS = ["cur", "tgt", "gain", "loss", "w", "l", "dodges", "net", "shiel
 let KEY = calcKey();
 let S = DEFAULT_S();
 function stash() { S.queues[S.q] = Object.fromEntries(QFIELDS.map(k => [k, S[k]])); }
-const save = () => { stash(); localStorage.setItem(KEY, JSON.stringify(S)); };
+const save = () => { stash(); storeSet(KEY, JSON.stringify(S)); };
+// Αν γεμίσει ο χώρος του browser (~5 MB): μήνυμα αντί για σιωπηλή απώλεια
+let storageWarned = 0;
+function onStorageError() {
+  if (Date.now() - storageWarned < 10000) return;
+  storageWarned = Date.now();
+  const msg = "Γέμισε ο χώρος αποθήκευσης του browser. Κάνε Backup από τα Summoners και σβήσε accounts που δεν χρειάζεσαι.";
+  typeof toast === "function" ? toast(msg, true) : alert(msg);
+}
 
 // LP/Win και LP/Loss από τα πρόσφατα games του import (μόνο για όσες πλευρές βρέθηκαν LP)
 function seedLp(dst, lp) {
@@ -364,23 +372,41 @@ function onAccountSwitch() {
   loadAccountState();
   markQueue();
   S.roster = fixRoster(S.roster);
-  $("delAcct").disabled = Object.keys(DB.accounts).length < 2;
+  $("delAcct").disabled = DB.active === "manual";
   render(); renderRoster(); renderAnalysis();
 }
 if ($("acctSel")) {
   fillAccountSelect($("acctSel"), onAccountSwitch);
-  $("delAcct").disabled = Object.keys(DB.accounts).length < 2;
+  $("delAcct").disabled = DB.active === "manual";
 }
-$("delAcct").onclick = () => {
-  if (Object.keys(DB.accounts).length < 2 || !confirm(`Διαγραφή του account «${acc().label}»;`)) return;
-  const id = DB.active;
+// Διαγραφή account (και του calc state του). Το «Χειροκίνητο» δεν σβήνεται
+function deleteAccount(id) {
+  const a = DB.accounts[id];
+  if (!a || id === "manual" || !confirm(`Διαγραφή του «${a.label}» με όλα τα stats του; (Κάνε πρώτα Backup αν θες να το κρατήσεις.)`)) return false;
+  if (id === DB.active) save();
   delete DB.accounts[id];
-  localStorage.removeItem(`lolCalcState:${id}`);
-  DB.active = Object.keys(DB.accounts)[0];
+  localStorage.removeItem(calcKeyOf(id));
+  if (DB.active === id) { DB.active = realAccounts()[0]?.id || "manual"; saveAccounts(); fillAccountSelect($("acctSel"), onAccountSwitch); loadAccountState(); onAfterAccountChange(); }
+  else { saveAccounts(); fillAccountSelect($("acctSel"), onAccountSwitch); }
+  return true;
+}
+function onAfterAccountChange() {
+  markQueue();
+  S.roster = fixRoster(S.roster);
+  $("delAcct").disabled = DB.active === "manual";
+  render(); renderRoster(); renderAnalysis();
+}
+// Άνοιγμα άλλου account (από το Summoners)
+function switchAccount(id) {
+  if (!DB.accounts[id] || id === DB.active) return;
+  save();
+  DB.active = id;
   saveAccounts();
-  fillAccountSelect($("acctSel"), onAccountSwitch);
-  onAccountSwitch();
-};
+  $("acctSel").value = id;
+  loadAccountState();
+  onAfterAccountChange();
+}
+$("delAcct").onclick = () => deleteAccount(DB.active);
 
 // ---- Import από leagueofgraphs (Ctrl+U): ενημερώνει rank/LP + W/L και στα δύο queues, μαζί με την ανάλυση ----
 function applyProfileToQueues(p) {
@@ -409,7 +435,7 @@ $("parseHtml").onclick = () => {
       loadAccountState();
       S.roster = fixRoster(S.roster);
       fillAccountSelect($("acctSel"), onAccountSwitch);
-      $("delAcct").disabled = Object.keys(DB.accounts).length < 2;
+      $("delAcct").disabled = DB.active === "manual";
       markQueue();
       render(); renderRoster(); renderAnalysis();
       $("pasteHtml").value = "";
@@ -426,7 +452,7 @@ $("parseHtml").onclick = () => {
     S.roster = fixRoster(S.roster);
     save();
     fillAccountSelect($("acctSel"), onAccountSwitch);
-    $("delAcct").disabled = Object.keys(DB.accounts).length < 2;
+    $("delAcct").disabled = DB.active === "manual";
     render(); renderRoster(); renderAnalysis();
     $("pasteHtml").value = "";
     closeDlg($("importDlg"));
@@ -470,7 +496,7 @@ document.addEventListener("paste", e => {
 document.addEventListener("keydown", e => {
   if (e.ctrlKey || e.metaKey || e.altKey || isField(e.target) || document.querySelector("dialog[open]")) return;
   const k = e.key.toLowerCase();
-  const act = { w: () => addGame(true), l: () => addGame(false), u: () => $("undo").click(), i: () => $("openImport").click(), s: () => $("openSettings").click() }[k];
+  const act = { w: () => addGame(true), l: () => addGame(false), u: () => $("undo").click(), i: () => $("openImport").click(), s: () => $("openSettings").click(), a: () => $("openSummoners").click() }[k];
   if (act) { e.preventDefault(); act(); }
 });
 
@@ -672,22 +698,32 @@ function renderExtras(remain) {
 $("dHist").addEventListener("toggle", () => { if ($("dHist").open) { renderSessions(); renderChart(); } });
 
 // ---- Export / Import ----
-$("export").onclick = () => {
-  save();
+// Backup όλων των summoners (accounts + stats + calc state) σε ένα αρχείο
+function exportBackup() {
+  save(); saveAccounts();
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([localStorage.getItem(KEY)], { type: "application/json" }));
-  a.download = `lol-calc-${new Date().toISOString().slice(0, 10)}.json`;
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(buildBackup())], { type: "application/json" }));
+  a.download = `league-calc-backup-${new Date().toISOString().slice(0, 10)}.json`;
   a.click();
-  URL.revokeObjectURL(a.href);
-};
-$("import").addEventListener("change", async e => {
-  const f = e.target.files[0];
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  try { localStorage.setItem("lolLastBackup", String(Date.now())); } catch {}
+}
+// Δέχεται backup όλων ή το παλιό export ενός account (μπαίνει στο τρέχον account)
+async function importBackupFile(f) {
   if (!f) return;
   try {
     const d = JSON.parse(await f.text());
-    if (typeof d !== "object" || d === null || !("cur" in d || "queues" in d)) throw new Error("bad");
-    if (!confirm("Αντικατάσταση των τωρινών δεδομένων;")) return;
-    localStorage.setItem(KEY, JSON.stringify(d));
+    if (d?.app === "league-calc") {
+      const n = Object.keys(JSON.parse(d.data[ACC_KEY] || "{}").accounts || {}).filter(k => k !== "manual").length;
+      if (!confirm(`Επαναφορά backup από ${(d.date || "").slice(0, 10)} με ${n} summoners; Τα τωρινά δεδομένα θα αντικατασταθούν.`)) return;
+      restoreBackup(d);
+    } else {
+      if (typeof d !== "object" || d === null || !("cur" in d || "queues" in d)) throw new Error("bad");
+      if (!confirm(`Παλιό export ενός account: να μπει στο «${acc().label}»;`)) return;
+      localStorage.setItem(KEY, JSON.stringify(d));
+    }
     location.reload();
-  } catch { alert("Μη έγκυρο αρχείο JSON"); }
-});
+  } catch { toast("Μη έγκυρο αρχείο backup.", true); }
+}
+$("export").onclick = exportBackup;
+$("import").addEventListener("change", e => importBackupFile(e.target.files[0]));
