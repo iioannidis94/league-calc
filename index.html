@@ -91,6 +91,12 @@
     </section>
   </div>
 
+  <section class="card" id="poolCard">
+    <div class="card-head"><h2>Champion pool</h2><small id="poolMeta"></small><div class="spacer"></div>
+      <label class="inline-sel">Ελάχιστα games <select id="poolMin"><option>1</option><option>3</option><option selected>5</option><option>10</option><option>20</option></select></label></div>
+    <div id="pool"></div>
+  </section>
+
   <!-- Λεπτομέρειες: κλειστές by default -->
   <details class="card" id="dSim">
     <summary>Προσομοίωση & στόχος με ημερομηνία</summary>
@@ -148,7 +154,7 @@
 <!-- Import -->
 <dialog id="importDlg" class="modal">
   <form method="dialog" class="dlg-head"><h2>Import από leagueofgraphs</h2><button class="btn icon" aria-label="Κλείσιμο">✕</button></form>
-  <p id="importStatus"><small>Άνοιξε το προφίλ σου στο leagueofgraphs, πάτα Ctrl+U, Ctrl+A → Ctrl+C και επικόλλησε εδώ (ή πάτα Ctrl+V οπουδήποτε στη σελίδα). Ενημερώνει rank/LP, W/L, LP ανά game και την ανάλυση και στα δύο queues.</small></p>
+  <p id="importStatus"><small>Άνοιξε το προφίλ σου στο leagueofgraphs, πάτα Ctrl+U, Ctrl+A → Ctrl+C και επικόλλησε εδώ (ή πάτα Ctrl+V οπουδήποτε στη σελίδα). Ενημερώνει rank/LP, W/L, LP ανά game και την ανάλυση και στα δύο queues. Δέχεται και τη σελίδα <b>Champions</b> του προφίλ για το champion pool.</small></p>
   <textarea id="pasteHtml" rows="8" placeholder="Επικόλληση source"></textarea>
   <div class="row"><button class="win" id="parseHtml">Ανάγνωση</button></div>
 </dialog>
@@ -201,5 +207,6 @@
 <script src="parser.js"></script>
 <script src="accounts.js"></script>
 <script src="app.js"></script>
+<script src="champs.js"></script>
 </body>
 </html>

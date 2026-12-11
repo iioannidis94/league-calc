@@ -111,6 +111,25 @@ tbody tr:hover { background: var(--card2); }
 .g .c small { display: block; }
 .empty { color: var(--mut); font-size: .85rem; }
 
+/* Champion pool */
+.card-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+.card-head h2 { margin: 0; }
+.inline-sel { flex-direction: row; align-items: center; gap: 6px; }
+.inline-sel select { padding: 4px 8px; }
+.insights { list-style: none; margin: 4px 0 14px; padding: 0; display: grid; gap: 6px; font-size: .88rem; }
+.insights li { padding: 6px 10px; border-left: 2px solid var(--line2); background: var(--card2); border-radius: 0; }
+.insights li.good { border-left-color: var(--win); }
+.insights li.bad { border-left-color: var(--loss); }
+.insights li.try { border-left-color: var(--acc); }
+.scroll.tall { max-height: 460px; }
+.tag { font-size: .7rem; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--line2); color: var(--mut); }
+.tag.good { color: var(--win); border-color: rgba(62, 207, 142, .35); }
+.tag.bad { color: var(--loss); border-color: rgba(239, 91, 91, .35); }
+.tag.try { color: var(--acc); border-color: rgba(200, 170, 110, .4); }
+.pool-t td:nth-child(2) { text-align: left; }
+.pool-t td.hi { color: var(--fg); font-weight: 600; }
+.pool-t td.lo { color: var(--dim); }
+
 /* Details */
 details.card { padding: 0; }
 details > summary { list-style: none; cursor: pointer; padding: 14px 18px; color: var(--fg); font-weight: 500; display: flex; align-items: center; gap: 8px; }

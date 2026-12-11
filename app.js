@@ -129,6 +129,7 @@ function render() {
   }
   $("tbl").innerHTML = rows.join("");
   renderExtras(remain);
+  if (typeof renderPool === "function") renderPool();
   save();
 }
 
@@ -351,6 +352,7 @@ function setQueue(q) {
 function onAccountSwitch() {
   save();
   loadAccountState();
+  markQueue();
   S.roster = fixRoster(S.roster);
   $("delAcct").disabled = Object.keys(DB.accounts).length < 2;
   render(); renderRoster(); renderAnalysis();
@@ -392,6 +394,20 @@ function applyProfileToQueues(p) {
 $("parseHtml").onclick = () => {
   const st = $("importStatus");
   try {
+    if (isChampionsPage($("pasteHtml").value)) {
+      const r = importChampions($("pasteHtml").value);
+      loadAccountState();
+      S.roster = fixRoster(S.roster);
+      fillAccountSelect($("acctSel"), onAccountSwitch);
+      $("delAcct").disabled = Object.keys(DB.accounts).length < 2;
+      markQueue();
+      render(); renderRoster(); renderAnalysis();
+      $("pasteHtml").value = "";
+      closeDlg($("importDlg"));
+      toast(`Champion pool: ${r.label} · Solo/Duo ${r.solo} champions · Flex ${r.flex} champions`);
+      $("poolCard").scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
     const p = parseProfile($("pasteHtml").value);
     if (!p.name && !Object.keys(p.queues).length) throw new Error("δεν βρέθηκαν στοιχεία· δεν επικόλλησες το source ή άλλαξε η σελίδα");
     upsertAccount(p);

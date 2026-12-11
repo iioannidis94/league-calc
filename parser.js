@@ -138,9 +138,74 @@ function parseProfile(html, DP) {
   return { ...parseIdentity(doc), ranked: { solo: parseRanked(doc, "solo"), flex: parseRanked(doc, "flex") }, queues, matches, csMin, lp: lpFromMatches(matches) };
 }
 
+// ---- Σελίδα «Champions» (/summoner/champions/<region>/<name>-<tag>), επίσης paste του source ----
+//  Πίνακας ανά queue : .content[data-tab-id="championsData-<queue>"] table.summoner_champions_details_table
+//  Στήλες (από τα <th>, διαφέρουν ανά queue): Champion, Played, Winrate, KDA, CS / min, Gold / min, Pentakills, Rank
+//  Champion          : .name, img[class^=champion-<id>-], a[href*="/summoner/champions/<slug>/"]
+//  Mastery           : tooltip του .requireTooltip ("Mastery Level N", "Points: X")
+//  Played / Winrate  : progressBar[data-value] (το winrate είναι 0..1)
+//  KDA               : .kills / .deaths / .assists (μέσοι όροι ανά game)
+//  Rank              : <strong> (παγκόσμια θέση στον champion) και .regionalRank "(EUNE: N)"
+const isChampionsPage = html => /summoner_champions_details_table/.test(html);
+
+function parseChampions(html, DP) {
+  const doc = parseDoc(html, DP);
+  const canon = doc.querySelector('link[rel="canonical"]')?.getAttribute("href") || "";
+  const id = parseIdentity(doc);
+  const m = canon.match(/\/summoner\/champions\/([a-z0-9]+)\/([^/?#]+)/i);
+  if (m) {
+    id.region = m[1].toLowerCase();
+    if (!id.name) { const [n, t] = decodeURIComponent(m[2]).split(/-(?=[^-]+$)/); id.name = n; id.tag = t || ""; }
+  }
+  if (!id.name) {
+    const t = (doc.querySelector("title")?.textContent || "").match(/^(.+?)#(\S+)\s*\((\w+)\)/);
+    if (t) Object.assign(id, { name: t[1].trim(), tag: t[2], region: id.region || t[3].toLowerCase() });
+  }
+  const queues = {};
+  doc.querySelectorAll('.content[data-tab-id^="championsData-"]').forEach(pane => {
+    const q = pane.dataset.tabId.replace("championsData-", "");
+    const table = pane.querySelector("table.summoner_champions_details_table");
+    if (!table) return;
+    const rows = [...table.querySelectorAll("tr")];
+    const head = rows.shift()?.querySelectorAll("th") || [];
+    const col = {};
+    [...head].forEach((th, i) => { const t = th.textContent.trim().toLowerCase(); if (t) col[t] = i; });
+    const cell = (tds, name) => (col[name] != null ? tds[col[name]] : null);
+    const list = [];
+    for (const tr of rows) {
+      const tds = tr.querySelectorAll(":scope > td");
+      if (tds.length < 3) continue;
+      const c0 = tds[0], tip = c0.querySelector(".requireTooltip")?.getAttribute("tooltip") || "";
+      const games = num(cell(tds, "played")?.querySelector("progressBar, progressbar")?.getAttribute("data-value") ?? cell(tds, "played")?.dataset.sortValue) || 0;
+      const wrEl = cell(tds, "winrate")?.querySelector("progressBar, progressbar");
+      const wr = wrEl ? num(wrEl.getAttribute("data-value")) : null;
+      const k = cell(tds, "kda");
+      const avg = k ? { k: num(txt(k, ".kills")), d: num(txt(k, ".deaths")), a: num(txt(k, ".assists")) } : null;
+      const rk = cell(tds, "rank");
+      list.push({
+        name: txt(c0, ".name"),
+        key: num((c0.querySelector('img[class*="champion-"]')?.className.match(/champion-(\d+)-/) || [])[1]),
+        slug: (c0.querySelector("a")?.getAttribute("href") || "").match(/\/summoner\/champions\/([^/]+)\//)?.[1] || "",
+        games, wr, wins: wr == null ? null : Math.round(games * wr),
+        kda: avg && avg.k != null ? avg : null,
+        kdaRatio: avg && avg.k != null ? (avg.k + avg.a) / Math.max(1, avg.d) : null,
+        csMin: num(cell(tds, "cs / min")?.textContent),
+        goldMin: num(cell(tds, "gold / min")?.textContent),
+        pentas: num(cell(tds, "pentakills")?.textContent),
+        rank: num(rk?.querySelector("strong")?.textContent),
+        regionalRank: num((txt(rk, ".regionalRank").match(/:\s*([\d,]+)/) || [])[1]),
+        mastery: num((tip.match(/Mastery Level\s*(\d+)/i) || [])[1]),
+        masteryPts: num((tip.match(/Points:\s*([\d,]+)/i) || [])[1]),
+      });
+    }
+    queues[q] = list.filter(c => c.name);
+  });
+  return { ...id, queues };
+}
+
 // Συμβατότητα: μόνο rank/LP/W/L ενός queue
 function parseSummoner(html, queue, DP) {
   return parseRanked(parseDoc(html, DP), queue);
 }
 
-if (typeof module !== "undefined") module.exports = { parseProfile, parseSummoner, lpFromMatches };
+if (typeof module !== "undefined") module.exports = { parseProfile, parseSummoner, lpFromMatches, parseChampions, isChampionsPage };
