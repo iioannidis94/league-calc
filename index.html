@@ -13,11 +13,12 @@
   <div class="brand">LoL Calc</div>
   <select id="acctSel" aria-label="Account"></select>
   <button class="btn" id="openSummoners" title="Όλοι οι summoners (A)">Summoners</button>
+  <button class="btn" id="openCompare" title="Σύγκριση summoners (C)">Σύγκριση</button>
   <div class="seg" role="group" aria-label="Queue">
     <button data-q="solo">Solo/Duo</button><button data-q="flex">Flex</button>
   </div>
   <div class="spacer"></div>
-  <span class="hint">Ctrl+V οπουδήποτε = import · W / L / U · A = summoners</span>
+  <span class="hint">Ctrl+V οπουδήποτε = import · W / L / U · A summoners · C σύγκριση</span>
   <button class="btn" id="openImport">Import</button>
   <button class="btn icon" id="openSettings" aria-label="Ρυθμίσεις" title="Ρυθμίσεις (S)">⚙</button>
 </header>
@@ -167,12 +168,24 @@
     <button class="win" id="sumAdd">+ Προσθήκη summoner</button>
     <div class="seg" role="group" aria-label="Queue"><button data-sq="solo" class="on">Solo/Duo</button><button data-sq="flex">Flex</button></div>
     <div class="spacer"></div>
+    <button class="btn" id="sumCompare">Σύγκριση</button>
     <button class="btn" id="sumBackup">Backup όλων</button>
     <label class="btn">Επαναφορά<input id="sumRestore" type="file" accept="application/json" hidden></label>
   </div>
   <div id="sumList"></div>
   <p><small id="sumStore"></small> · <small id="sumPersist"></small> <button class="link" id="sumPersistBtn" hidden>Ζήτα μόνιμη αποθήκευση</button></p>
   <p><small>Κάθε summoner κρατά τα δικά του: προφίλ, champion pool, rank, στόχο, LP ανά game, sessions και ιστορικό, μόνο σε αυτόν τον browser. Τα δεδομένα δεν φεύγουν από τον υπολογιστή σου. Για άλλη συσκευή ή για σιγουριά, κάνε «Backup όλων» και «Επαναφορά» από το αρχείο. «Για στόχο»: wins (games) με το WR σεζόν και τα LP/game κάθε summoner.</small></p>
+</dialog>
+
+<!-- Σύγκριση -->
+<dialog id="cmpDlg" class="modal wide">
+  <form method="dialog" class="dlg-head"><h2>Σύγκριση summoners</h2><button class="btn icon" aria-label="Κλείσιμο">✕</button></form>
+  <div class="row sum-bar">
+    <div id="cmpPick" class="chips"></div>
+    <div class="spacer"></div>
+    <div class="seg" role="group" aria-label="Queue"><button data-cq="solo">Solo/Duo</button><button data-cq="flex">Flex</button></div>
+  </div>
+  <div id="cmpOut"></div>
 </dialog>
 
 <!-- Ρυθμίσεις -->
@@ -225,5 +238,6 @@
 <script src="app.js"></script>
 <script src="champs.js"></script>
 <script src="summoners.js"></script>
+<script src="compare.js"></script>
 </body>
 </html>
