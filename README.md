@@ -29,6 +29,7 @@ node scripts/fetch-champions.mjs
 - **Ιστορικό:** κάθε Reset session αποθηκεύει το session με ημερομηνία (W/L, dodges, LP, rank), γράφημα LP ανά session, Export/Import JSON, streaks και tilt warning μετά από N losses.
 - **Ποιότητα:** `rank.js` με τις καθαρές συναρτήσεις (rank/LP, κανόνες πτώσης, shield), unit tests στο `tests/` (`node --test tests/`), προειδοποίηση όταν ο στόχος είναι ≤ τωρινό rank.
 - **MMR εύρος:** «από έως» LP διαφοράς MMR − rank, και γράφημα LP ανά game στο τρέχον session.
+- **Import από leagueofgraphs:** αν τα proxies αποτυγχάνουν, bookmarklet στη σελίδα summoner (τρέχει μέσα στο leagueofgraphs, χωρίς proxy) ή επικόλληση του source.
 - **UX:** μεγαλύτερα κουμπιά σε κινητό, Dodge (−5 LP), LP session με χρώμα.
 
 ## Τι μένει

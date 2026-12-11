@@ -133,6 +133,28 @@ $("parseHtml").onclick = () => {
   catch (e) { st.innerHTML = `<small style='color:var(--loss)'>Αποτυχία (${e.message}).</small>`; }
 };
 
+// Bookmarklet: τρέχει μέσα στη σελίδα του leagueofgraphs (χωρίς proxy) και στέλνει τα στοιχεία στο hash αυτής της σελίδας
+function bookmarklet() {
+  const code = `(()=>{const o={};document.querySelectorAll('.lolg-pr__figures').forEach(f=>{const q=(f.querySelector('.lolg-pr__queue')||{}).textContent||'';const k=/flex/i.test(q)?'flex':/solo/i.test(q)?'solo':null;if(!k)return;const m=f.textContent.match(/Wins:\\s*([\\d,]+)\\D*?Losses:\\s*([\\d,]+)/i);o[k]={t:((f.querySelector('.lolg-pr__tier')||{}).textContent||'').trim(),lp:parseInt(((f.querySelector('.lolg-pr__lp')||{}).textContent||'').replace(/\\D/g,''))||0,w:m?+m[1].replace(/,/g,''):null,l:m?+m[2].replace(/,/g,''):null,u:location.href}});location.href=${JSON.stringify(location.href.split("#")[0])}+'#'+encodeURIComponent(JSON.stringify(o))})()`;
+  return "javascript:" + encodeURIComponent(code);
+}
+$("bm").href = bookmarklet();
+
+function importHash() {
+  if (location.hash.length < 2) return;
+  let o;
+  try { o = JSON.parse(decodeURIComponent(location.hash.slice(1))); } catch { return; }
+  history.replaceState(null, "", location.pathname + location.search);
+  const q = o[$("queue").value] ? $("queue").value : Object.keys(o)[0];
+  const r = o[q], st = $("status");
+  if (!r) { st.innerHTML = "<small style='color:var(--loss)'>Το bookmarklet δεν βρήκε ranked στοιχεία στη σελίδα.</small>"; return; }
+  const found = {};
+  const m = r.t.match(/^(\w+)\s*(IV|III|II|I)?$/i), t = m ? TIERS.findIndex(n => n.toLowerCase() === m[1].toLowerCase()) : -1;
+  if (t >= 0) found.cur = toTotal(t, m[2] ? DIVS.indexOf(m[2].toUpperCase()) : 0, r.lp);
+  if (r.w != null) { found.w = r.w; found.l = r.l; }
+  try { $("queue").value = q; apply(found, st, r.u || S.url); } catch (e) { st.innerHTML = `<small style='color:var(--loss)'>${e.message}</small>`; }
+}
+
 async function load() {
   const url = $("url").value.trim();
   const st = $("status");
@@ -150,3 +172,4 @@ async function load() {
 $("load").onclick = load;
 
 render();
+importHash();
