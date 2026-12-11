@@ -41,3 +41,20 @@ test("recent matches and CS/min (remakes excluded)", () => {
   assert.strictEqual(p.matches.filter(m => m.result === "remake").length, 1);
   assert.ok(Math.abs(p.csMin - 6.622) < 0.001);
 });
+
+test("LP per win/loss from recent matches", () => {
+  // fixture: Soloqueue wins με +19, +19 και losses με −21, −21
+  assert.deepStrictEqual(p.lp.solo, { nw: 2, nl: 2, gain: 19, loss: 21 });
+  assert.strictEqual(p.lp.flex, undefined);
+});
+test("lpFromMatches: averages per queue, newest first, max n", () => {
+  const { lpFromMatches } = require("../parser.js");
+  const m = (result, queue, lp) => ({ result, queue, lp });
+  const r = lpFromMatches([
+    m("win", "Soloqueue", 20), m("win", "Soloqueue", 25), m("win", "Soloqueue", 10),
+    m("loss", "Soloqueue", -15), m("remake", "Soloqueue", 0), m("loss", "Soloqueue", null),
+    m("loss", "Flex 5v5", -18), m("win", "Normal", 30),
+  ], 2);
+  assert.deepStrictEqual(r.solo, { nw: 2, nl: 1, gain: 23, loss: 15 });
+  assert.deepStrictEqual(r.flex, { nw: 0, nl: 1, loss: 18 });
+});

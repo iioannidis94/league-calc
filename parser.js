@@ -110,6 +110,24 @@ function parseRanked(doc, queue) {
   return out;
 }
 
+// Μέσα LP ανά win/loss ανά queue από τα πρόσφατα matches που δείχνουν LP (.lpChangeDelta).
+// Τα matches είναι από το νεότερο στο παλαιότερο· κρατάμε έως n ανά πλευρά.
+// Επιστρέφει { solo: { gain, loss, nw, nl }, flex: {...} } (gain/loss λείπουν αν δεν υπάρχουν δεδομένα).
+function lpFromMatches(matches, n = 10) {
+  const out = {};
+  for (const [q, re] of [["solo", /solo/i], ["flex", /flex/i]]) {
+    const ms = matches.filter(m => re.test(m.queue || "") && m.lp != null && m.lp !== 0);
+    const w = ms.filter(m => m.result === "win" && m.lp > 0).slice(0, n).map(m => m.lp);
+    const l = ms.filter(m => m.result === "loss" && m.lp < 0).slice(0, n).map(m => -m.lp);
+    const avg = a => Math.max(1, Math.round(a.reduce((s, x) => s + x, 0) / a.length));
+    if (!w.length && !l.length) continue;
+    out[q] = { nw: w.length, nl: l.length };
+    if (w.length) out[q].gain = avg(w);
+    if (l.length) out[q].loss = avg(l);
+  }
+  return out;
+}
+
 // Πλήρης ανάλυση προφίλ
 function parseProfile(html, DP) {
   const doc = parseDoc(html, DP);
@@ -117,7 +135,7 @@ function parseProfile(html, DP) {
   const matches = parseMatches(doc);
   const played = matches.filter(m => m.result !== "remake" && m.csMin != null && m.seconds > 300);
   const csMin = played.length ? played.reduce((s, m) => s + m.csMin, 0) / played.length : null;
-  return { ...parseIdentity(doc), ranked: { solo: parseRanked(doc, "solo"), flex: parseRanked(doc, "flex") }, queues, matches, csMin };
+  return { ...parseIdentity(doc), ranked: { solo: parseRanked(doc, "solo"), flex: parseRanked(doc, "flex") }, queues, matches, csMin, lp: lpFromMatches(matches) };
 }
 
 // Συμβατότητα: μόνο rank/LP/W/L ενός queue
@@ -125,4 +143,4 @@ function parseSummoner(html, queue, DP) {
   return parseRanked(parseDoc(html, DP), queue);
 }
 
-if (typeof module !== "undefined") module.exports = { parseProfile, parseSummoner };
+if (typeof module !== "undefined") module.exports = { parseProfile, parseSummoner, lpFromMatches };

@@ -3,13 +3,21 @@ const DEFAULT_S = () => ({ cur: 0, tgt: 0, gain: 20, loss: 18, w: 0, l: 0, dodge
 
 // Κάθε queue (solo/flex) έχει δικά του rank, στόχο, LP, W/L, ιστορικό και roster
 const QUEUE_LABELS = { solo: "Solo/Duo", flex: "Flex 5v5" };
-const QFIELDS = ["cur", "tgt", "gain", "loss", "w", "l", "dodges", "net", "shield", "sessions", "history", "glog", "start", "rw", "rl", "roster"];
+const QFIELDS = ["cur", "tgt", "gain", "loss", "w", "l", "dodges", "net", "shield", "sessions", "history", "glog", "start", "rw", "rl", "roster", "lpSrc"];
 
 // Το ενεργό account (lolSummonerAccounts) ορίζει με ποιο κλειδί αποθηκεύεται το calc state εδώ
 let KEY = calcKey();
 let S = DEFAULT_S();
 function stash() { S.queues[S.q] = Object.fromEntries(QFIELDS.map(k => [k, S[k]])); }
 const save = () => { stash(); localStorage.setItem(KEY, JSON.stringify(S)); };
+
+// LP/Win και LP/Loss από τα πρόσφατα games του import (μόνο για όσες πλευρές βρέθηκαν LP)
+function seedLp(dst, lp) {
+  if (!lp) return;
+  if (lp.gain != null) dst.gain = lp.gain;
+  if (lp.loss != null) dst.loss = lp.loss;
+  dst.lpSrc = { nw: lp.nw, nl: lp.nl };
+}
 
 // Αν το import (Ctrl+U paste εδώ) βρήκε rank/LP και W/L για το ενεργό account/queue και δεν υπάρχει ακόμα αποθηκευμένο calc state,
 // τα μεταφέρει αυτόματα εδώ (χωρίς να πειράξει state που έχεις ήδη επεξεργαστεί χειροκίνητα).
@@ -19,6 +27,7 @@ function seedFromProfile() {
   if (!r) return;
   if (r.cur != null) { S.cur = r.cur; S.start = r.cur; S.tgt = Math.min(r.cur + 400, 9 * 400); }
   if (r.w != null) { S.rw = r.w; S.rl = r.l || 0; }
+  seedLp(S, acc().profile?.lp?.[S.q]);
 }
 
 // Φορτώνει το calc state του ενεργού account για το τρέχον queue (αρχικό load και κάθε αλλαγή account)
@@ -79,7 +88,10 @@ function render() {
   const spread = n ? Math.round(100 / Math.sqrt(n)) : 0; // λιγότερα δεδομένα = μεγαλύτερο εύρος
   $("mmr").textContent = label(Math.max(0, S.cur + gap)) + (spread ? ` (±${spread} LP)` : "");
   $("mmrRange").textContent = spread ? `Εύρος διαφοράς MMR − rank: ${gap - spread >= 0 ? "+" : "−"}${Math.abs(gap - spread)} έως ${gap + spread >= 0 ? "+" : "−"}${Math.abs(gap + spread)} LP` : "";
-  $("avgInfo").textContent = n ? `Μέσος όρος από τα τελευταία ${n} games με πραγματικά LP: +${S.gain} / −${S.loss}` : "Γράψε τα πραγματικά LP σε κάθε game για αυτόματο υπολογισμό LP/Win και LP/Loss.";
+  const src = S.lpSrc;
+  $("avgInfo").textContent = src ? `Από το import: μέσος όρος ${src.nw} wins και ${src.nl} losses με LP στα πρόσφατα games → +${S.gain} / −${S.loss}`
+    : n ? `Μέσος όρος από τα τελευταία ${n} games με πραγματικά LP: +${S.gain} / −${S.loss}`
+    : "Γράψε τα πραγματικά LP σε κάθε game για αυτόματο υπολογισμό LP/Win και LP/Loss.";
   $("mmrWins").textContent = gap >= 0 ? "Ήδη ίσο/πάνω" : mpw > S.gain ? Math.ceil(-gap / (mpw - S.gain)) : "∞";
 
   if (S.start == null) S.start = S.cur;
@@ -118,8 +130,10 @@ function render() {
 function onManualChange() {
   S.cur = readInputs("cur");
   S.tgt = readInputs("tgt");
-  S.gain = Math.max(1, +$("gain").value || 1);
-  S.loss = Math.max(1, +$("lossLp").value || 1);
+  const g = Math.max(1, +$("gain").value || 1), l = Math.max(1, +$("lossLp").value || 1);
+  if (g !== S.gain || l !== S.loss) S.lpSrc = null; // χειροκίνητη αλλαγή: δεν είναι πια από το import
+  S.gain = g;
+  S.loss = l;
   S.start = S.cur;
   render();
 }
@@ -158,7 +172,7 @@ function game(win, lp) {
   S.shield = nextShield(before, S.cur, S.shield || 0);
   S.glog[S.glog.length - 1].cur = S.cur;
   S.net = (S.net || 0) + S.cur - before;
-  if (real) recalcAvg();
+  if (real) { S.lpSrc = null; recalcAvg(); }
   render();
 }
 function addGame(win) {
@@ -170,7 +184,7 @@ $("addWin").onclick = () => addGame(true);
 $("addLoss").onclick = () => addGame(false);
 $("undo").onclick = () => {
   const h = S.history.pop();
-  if (h) { S.cur = h.cur; S.w = h.w; S.l = h.l; S.dodges = h.d || 0; S.net = h.s || 0; S.shield = h.sh || 0; if (h.n != null) S.glog.length = h.n; recalcAvg(); render(); }
+  if (h) { S.cur = h.cur; S.w = h.w; S.l = h.l; S.dodges = h.d || 0; S.net = h.s || 0; S.shield = h.sh || 0; if (h.n != null) S.glog.length = h.n; if (!S.lpSrc) recalcAvg(); render(); }
 };
 $("dodge").onclick = () => {
   S.history.push({ cur: S.cur, w: S.w, l: S.l, d: S.dodges || 0, s: S.net || 0, sh: S.shield || 0, n: (S.glog || []).length });
@@ -295,7 +309,7 @@ $("queue").value = S.q;
 $("queue").addEventListener("change", e => {
   stash();
   S.q = e.target.value;
-  const d = { cur: 0, tgt: 0, gain: 20, loss: 18, w: 0, l: 0, dodges: 0, net: 0, shield: 0, sessions: [], history: [], glog: [], start: null, rw: 0, rl: 0, roster: null };
+  const d = { cur: 0, tgt: 0, gain: 20, loss: 18, w: 0, l: 0, dodges: 0, net: 0, shield: 0, sessions: [], history: [], glog: [], start: null, rw: 0, rl: 0, roster: null, lpSrc: null };
   Object.assign(S, d, S.queues[S.q] || {});
   seedFromProfile();
   S.roster = fixRoster(S.roster);
@@ -327,18 +341,19 @@ $("delAcct").onclick = () => {
 
 // ---- Import από leagueofgraphs (Ctrl+U): ενημερώνει rank/LP + W/L και στα δύο queues, μαζί με την ανάλυση ----
 function applyProfileToQueues(p) {
-  const defaults = () => ({ cur: 0, tgt: 0, gain: 20, loss: 18, w: 0, l: 0, dodges: 0, net: 0, shield: 0, sessions: [], history: [], glog: [], start: null, rw: 0, rl: 0, roster: null });
+  const defaults = () => ({ cur: 0, tgt: 0, gain: 20, loss: 18, w: 0, l: 0, dodges: 0, net: 0, shield: 0, sessions: [], history: [], glog: [], start: null, rw: 0, rl: 0, roster: null, lpSrc: null });
   const seed = (dst, r) => {
     if (!r) return;
     if (r.cur != null) { dst.cur = r.cur; dst.start = r.cur; dst.tgt = Math.min(r.cur + 400, 9 * 400); }
     if (r.w != null) { dst.rw = r.w; dst.rl = r.l || 0; }
   };
   ["solo", "flex"].forEach(q => {
-    const r = p.ranked[q];
-    if (q === S.q) seed(S, r);
+    const r = p.ranked[q], lp = p.lp?.[q];
+    if (q === S.q) { seed(S, r); seedLp(S, lp); }
     else {
       const d = Object.assign(defaults(), S.queues[q] || {});
       seed(d, r);
+      seedLp(d, lp);
       S.queues[q] = d;
     }
   });
@@ -357,8 +372,9 @@ $("parseHtml").onclick = () => {
     $("delAcct").disabled = Object.keys(DB.accounts).length < 2;
     render(); renderRoster(); renderAnalysis();
     $("pasteHtml").value = "";
+    const lpTxt = x => x ? `, LP/game ${x.gain != null ? "+" + x.gain : "-"} / ${x.loss != null ? "−" + x.loss : "-"}` : "";
     const fmt = r => r.cur != null ? `${label(r.cur)}${r.w != null ? ` (${r.w}W/${r.l}L)` : ""}` : (r.w != null ? `${r.w}W/${r.l}L` : "-");
-    st.innerHTML = `<small style='color:var(--win)'>Αποθηκεύτηκε: ${acc().label}. Solo/Duo: ${fmt(p.ranked.solo)} · Flex: ${fmt(p.ranked.flex)}. Η ανάλυση champions/lanes ενημερώθηκε.</small>`;
+    st.innerHTML = `<small style='color:var(--win)'>Αποθηκεύτηκε: ${acc().label}. Solo/Duo: ${fmt(p.ranked.solo)}${lpTxt(p.lp?.solo)} · Flex: ${fmt(p.ranked.flex)}${lpTxt(p.lp?.flex)}. Η ανάλυση champions/lanes ενημερώθηκε.</small>`;
   } catch (e) { st.innerHTML = `<small style='color:var(--loss)'>Αποτυχία (${e.message}).</small>`; }
 };
 
