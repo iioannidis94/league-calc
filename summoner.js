@@ -71,29 +71,7 @@ function onChange() {
 }
 ["curTier", "curDiv", "curLp", "tgtTier", "tgtDiv", "tgtLp", "w", "l", "gain", "lossLp", "queue"].forEach(id => $(id).addEventListener("change", onChange));
 
-// ---- leagueofgraphs ----
-// Κάθε queue είναι ένα .lolg-pr__figures με tier, LP, όνομα queue και "Wins: X — Losses: Y"
-function parseSummoner(html, queue) {
-  const doc = new DOMParser().parseFromString(html, "text/html");
-  const want = queue === "solo" ? /soloqueue|solo/i : /flex/i;
-  const box = [...doc.querySelectorAll(".lolg-pr__figures")]
-    .find(f => want.test(f.querySelector(".lolg-pr__queue")?.textContent || ""));
-  const out = {};
-  if (!box) return out;
-  const num = s => +s.replace(/[,.]/g, "");
-  const tier = box.querySelector(".lolg-pr__tier")?.textContent.trim().match(/^(\w+)\s*(IV|III|II|I)?$/i);
-  if (tier) {
-    const t = TIERS.findIndex(n => n.toLowerCase() === tier[1].toLowerCase());
-    if (t >= 0) {
-      const lp = box.querySelector(".lolg-pr__lp")?.textContent.match(/(\d[\d,]*)/);
-      out.cur = toTotal(t, tier[2] ? DIVS.indexOf(tier[2].toUpperCase()) : 0, lp ? num(lp[1]) : 0);
-    }
-  }
-  const wl = box.textContent.match(/Wins:\s*(\d[\d,]*)\s*\S*\s*Losses:\s*(\d[\d,]*)/i);
-  if (wl) { out.w = num(wl[1]); out.l = num(wl[2]); }
-  return out;
-}
-
+// ---- leagueofgraphs (parser στο parser.js) ----
 function apply(found, st, url) {
   if (found.cur == null && found.w == null) throw new Error("δεν βρέθηκαν στοιχεία (unranked σε αυτό το queue ή άλλαξε η σελίδα)");
   Object.assign(S, found, { url, queue: $("queue").value });
