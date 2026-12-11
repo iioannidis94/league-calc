@@ -49,7 +49,7 @@ const CHAMP_ARCH = {
 };
 
 const TRAITS_KEY = "lolChampTraits";
-const TRAITS = Object.assign({ w: 1, z: 1, over: {} }, (() => { try { return JSON.parse(localStorage.getItem(TRAITS_KEY)) || {}; } catch { return {}; } })());
+const TRAITS = Object.assign({ w: 1, z: 1, kw: 1, over: {} }, (() => { try { return JSON.parse(localStorage.getItem(TRAITS_KEY)) || {}; } catch { return {}; } })());
 const saveTraits = () => { try { localStorage.setItem(TRAITS_KEY, JSON.stringify(TRAITS)); } catch {} };
 
 const archOf = name => TRAITS.over[name] || CHAMP_ARCH[name] || "unknown";
@@ -61,9 +61,52 @@ const potAdjOf = name => (ARCH[archOf(name)].soloq - 3) * 0.01 * TRAITS.w;
 //   lb    = σίγουρο WR (κάτω όριο, για κατάταξη)
 //   pot   = διόρθωση από το αρχέτυπο
 //   score = lb + pot → με αυτό διαλέγουμε «καλύτερο για climb»
-function champScore(wins, games, base, name) {
+//   perf  = διόρθωση από το KDA του champion σε σχέση με τον μέσο όρο σου (βλ. kdaProfile / kdaPerf)
+function champScore(wins, games, base, name, perf = 0) {
   const n = games + SHRINK_GAMES, adj = (wins + SHRINK_GAMES * base) / n;
   const lb = Math.max(0, adj - TRAITS.z * Math.sqrt(adj * (1 - adj) / n));
   const pot = potAdjOf(name);
-  return { adj, lb, pot, score: lb + pot, arch: archOf(name) };
+  return { adj, lb, pot, perf, score: lb + pot + perf, arch: archOf(name) };
 }
+
+// ---- KDA ανά champion: θετικά / αρνητικά σε σχέση με τον δικό σου μέσο όρο ----
+// Σύγκριση μέσα στην ίδια ομάδα ρόλου, ώστε τα supports να μη «χάνουν» στα kills από τους carries.
+const SUPPORT_ARCH = new Set(["ench", "warden", "catch", "engage"]);
+const roleGroup = name => (SUPPORT_ARCH.has(archOf(name)) ? "sup" : "carry");
+const KDA_CONF_GAMES = 20; // με τόσα games το KDA μετράει στο μισό
+
+// Μέσοι όροι (σταθμισμένοι με τα games) ανά ομάδα ρόλου από τη λίστα champions ενός queue
+function kdaProfile(list) {
+  const make = l => {
+    const g = l.reduce((t, c) => t + c.games, 0);
+    if (!g) return null;
+    const w = f => l.reduce((t, c) => t + f(c) * c.games, 0) / g;
+    return { k: w(c => c.kda.k), d: w(c => c.kda.d), a: w(c => c.kda.a), games: g, n: l.length };
+  };
+  const ok = list.filter(c => c.kda && c.kda.k != null && c.games);
+  const all = make(ok), out = { all };
+  for (const grp of ["carry", "sup"]) {
+    const l = ok.filter(c => roleGroup(c.name) === grp), p = make(l);
+    out[grp] = p && p.n >= 2 && p.games >= 20 ? p : all; // λίγα data στην ομάδα → σύγκριση με όλους
+  }
+  return out;
+}
+// Διόρθωση score και λίστα θετικών/αρνητικών για έναν champion
+function kdaPerf(c, prof) {
+  const ref = prof?.[roleGroup(c.name)];
+  if (!c.kda || c.kda.k == null || !ref || !c.games) return { perf: 0, pros: [], cons: [] };
+  const { k, d, a } = c.kda, rel = (x, y) => (y ? x / y - 1 : 0);
+  const ratio = (k + a) / Math.max(1, d), refRatio = (ref.k + ref.a) / Math.max(1, ref.d);
+  const m = 0.6 * rel(ratio, refRatio) + 0.4 * -rel(d, ref.d);   // καλύτερο KDA ratio και λιγότερα deaths = θετικό
+  const conf = c.games / (c.games + KDA_CONF_GAMES);
+  const perf = Math.max(-0.02, Math.min(0.02, m * 0.05)) * conf * TRAITS.kw;
+  const pros = [], cons = [], T = 0.08, sup = roleGroup(c.name) === "sup";
+  if (rel(k, ref.k) > T) pros.push("πολλά kills"); else if (!sup && rel(k, ref.k) < -T) cons.push("λίγα kills");
+  if (rel(a, ref.a) > T) pros.push("πολλά assists"); else if (rel(a, ref.a) < -T) cons.push("λίγα assists");
+  if (rel(d, ref.d) < -T) pros.push("λίγα deaths"); else if (rel(d, ref.d) > T) cons.push("πολλά deaths");
+  return { perf, pros, cons, ratio, refRatio };
+}
+
+// Σύντομα σημάδια για πίνακες: +K +A +D (λίγα deaths) / −K −A −D (πολλά deaths)
+const kdaMarks = c => [...(c.pros || []).map(x => `<span class="pos">+${x.includes("kills") ? "K" : x.includes("assists") ? "A" : "D"}</span>`),
+  ...(c.cons || []).map(x => `<span class="neg">−${x.includes("kills") ? "K" : x.includes("assists") ? "A" : "D"}</span>`)].join("");

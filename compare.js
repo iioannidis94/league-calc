@@ -25,7 +25,8 @@ function cmpData(a, q) {
   const games = pool.reduce((t, c) => t + c.games, 0);
   const base = s.wr ?? (games ? pool.reduce((t, c) => t + (c.wins || 0), 0) / games : 0.5);
   const byG = pool.slice().sort((x, y) => y.games - x.games);
-  const ok = pool.filter(c => c.games >= 10).map(c => { const sc = champScore(c.wins || 0, c.games, base, c.name); return { ...c, adj: sc.adj, sc: sc.score }; });
+  const kprof = kdaProfile(pool);
+  const ok = pool.filter(c => c.games >= 10).map(c => { const sc = champScore(c.wins || 0, c.games, base, c.name, kdaPerf(c, kprof).perf); return { ...c, adj: sc.adj, sc: sc.score }; });
   const bestC = ok.slice().sort((x, y) => y.sc - x.sc)[0] || null, worstC = ok.slice().sort((x, y) => x.adj - y.adj)[0] || null;
   const few = pool.filter(c => c.games < 5), fg = few.reduce((t, c) => t + c.games, 0);
   const roles = (pq?.roles || []).slice().sort((x, y) => y.games - x.games), rg = roles.reduce((t, r) => t + r.games, 0);

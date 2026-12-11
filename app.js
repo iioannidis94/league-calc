@@ -571,14 +571,17 @@ function renderAnalysis() {
   const pool = q.champions.filter(c => c.games >= MIN_PICK_GAMES);
   // Κατάταξη με score (σίγουρο WR + δυναμικό soloQ), όχι με το σκέτο WR
   const qb = q.wr ?? 0.5;
-  const byWr = pool.map(c => ({ ...c, sc: champScore(c.wins, c.games, qb, c.name).score })).sort((a, b) => b.sc - a.sc);
+  // Μέσος όρος για σύγκριση KDA: όλο το pool (σελίδα Champions) αν υπάρχει, αλλιώς οι champions του προφίλ
+  const kprof = kdaProfile(acc().champs?.queues?.[QMAP[S.q]] || q.champions);
+  const perfOf = c => kdaPerf(c, kprof);
+  const byWr = pool.map(c => ({ ...c, sc: champScore(c.wins, c.games, qb, c.name, perfOf(c).perf).score })).sort((a, b) => b.sc - a.sc);
   const pick = (list, withGoal) => list.length ? list.map(c => `${esc(c.name)} <span style="color:${wrColor(c.wr)}">${wrPct(c.wr)}</span> <small>${c.games}g${withGoal ? ` → στόχος ${goal(c)}` : ""}</small>`).join(" · ") : "-";
   const head = (k, t, tip) => `<th data-sort="${k}"${tip ? ` title="${tip}"` : ""}>${t}${anSortKey === k ? (anSortDir < 0 ? " ▾" : " ▴") : ""}</th>`;
   const maxG = Math.max(1, ...q.roles.map(r => r.games));
   // Για στόχο: games/wins αν παίζεις μόνο αυτόν τον champion / αυτό το lane, με το (διορθωμένο) WR του
   const base = q.wr ?? 0.5, remain = S.tgt - S.cur;
   // Ίδιο score με το Champion pool: σίγουρο WR (λίγα games = πιο συντηρητικό) + δυναμικό soloQ του champion
-  const adj = x => champScore(x.wins, x.games, base, x.name || x.role).score;
+  const adj = x => champScore(x.wins, x.games, base, x.name || x.role, x.kda ? kdaPerf(x, kdaProfile(acc().champs?.queues?.[QMAP[S.q]] || q.champions)).perf : 0).score;
   const goal = x => goalTxt(adj(x), remain);
   const csMin = acc().profile.csMin;
 
@@ -593,7 +596,7 @@ function renderAnalysis() {
     <p class="picks-line"><small>Χειρότερα</small> ${pick(byWr.slice(Math.max(3, byWr.length - 3)).reverse())}</p>
     <div class="an-grid">
       <div class="scroll"><table class="num"><thead><tr>${head("name", "Champion")}${head("games", "G")}<th>W / L</th>${head("wr", "WR")}${head("kda", "KDA")}${head("goal", "Για στόχο", "Games · wins για τον στόχο αν παίζεις μόνο αυτόν, με το score (σίγουρο WR + δυναμικό soloQ)")}</tr></thead>
-      <tbody>${champs.map(c => `<tr><td>${esc(c.name)}</td><td>${c.games}</td><td><small>${c.wins} / ${c.losses}</small></td><td style="color:${wrColor(c.wr)}">${wrPct(c.wr)}</td><td>${c.kdaRatio.toFixed(2)}</td><td class="goal">${goal(c)}</td></tr>`).join("")}</tbody></table></div>
+      <tbody>${champs.map(c => `<tr><td>${esc(c.name)}</td><td>${c.games}</td><td><small>${c.wins} / ${c.losses}</small></td><td style="color:${wrColor(c.wr)}">${wrPct(c.wr)}</td><td title="${kdaTxt(c.kda)} ανά game">${c.kdaRatio.toFixed(2)} ${kdaMarks(perfOf(c))}</td><td class="goal">${goal(c)}</td></tr>`).join("")}</tbody></table></div>
       <div class="lanes">${q.roles.length ? q.roles.map(r => `
         <div class="lane-row"><div class="top-l"><span>${esc(r.role)}</span><span><small>${r.games}g</small> <span style="color:${wrColor(r.wr)}">${wrPct(r.wr)}</span></span></div>
         <small>στόχος: ${goal(r)}</small>
