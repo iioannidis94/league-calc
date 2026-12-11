@@ -25,8 +25,8 @@ function cmpData(a, q) {
   const games = pool.reduce((t, c) => t + c.games, 0);
   const base = s.wr ?? (games ? pool.reduce((t, c) => t + (c.wins || 0), 0) / games : 0.5);
   const byG = pool.slice().sort((x, y) => y.games - x.games);
-  const ok = pool.filter(c => c.games >= 10).map(c => ({ ...c, adj: adjWrOf(c.wins || 0, c.games, base) }));
-  const bestC = ok.slice().sort((x, y) => y.adj - x.adj)[0] || null, worstC = ok.slice().sort((x, y) => x.adj - y.adj)[0] || null;
+  const ok = pool.filter(c => c.games >= 10).map(c => { const sc = champScore(c.wins || 0, c.games, base, c.name); return { ...c, adj: sc.adj, sc: sc.score }; });
+  const bestC = ok.slice().sort((x, y) => y.sc - x.sc)[0] || null, worstC = ok.slice().sort((x, y) => x.adj - y.adj)[0] || null;
   const few = pool.filter(c => c.games < 5), fg = few.reduce((t, c) => t + c.games, 0);
   const roles = (pq?.roles || []).slice().sort((x, y) => y.games - x.games), rg = roles.reduce((t, r) => t + r.games, 0);
   const sessions = qs?.sessions || [];
@@ -57,8 +57,8 @@ function cmpData(a, q) {
     top3: games ? byG.slice(0, 3).reduce((t, c) => t + c.games, 0) / games : null,
     oneTrick: games && byG[0] ? byG[0].games / games : null,
     fewWr: fg >= 5 ? few.reduce((t, c) => t + (c.wins || 0), 0) / fg : null, fewG: fg || null,
-    mostTxt: champ(byG[0]), bestTxt: champ(bestC), worstTxt: champ(worstC), bestAdj: bestC?.adj ?? null,
-    bestLp: bestC && s.gain && s.loss ? bestC.adj * s.gain - (1 - bestC.adj) * s.loss : null,
+    mostTxt: champ(byG[0]), bestTxt: champ(bestC), worstTxt: champ(worstC), bestSc: bestC?.sc ?? null,
+    bestLp: bestC && s.gain && s.loss ? bestC.sc * s.gain - (1 - bestC.sc) * s.loss : null,
     mastery: a.champs ? Math.max(0, ...pool.map(c => c.masteryPts || 0)) || null : null,
     masteryTxt: (() => { const c = a.champs ? pool.slice().sort((x, y) => (y.masteryPts || 0) - (x.masteryPts || 0))[0] : null; return c?.masteryPts ? `${c.name} <small>M${c.mastery} · ${Math.round(c.masteryPts / 1000)}k</small>` : "-"; })(),
     regRank: a.champs ? Math.min(Infinity, ...pool.map(c => c.regionalRank || Infinity)) : null,
@@ -120,7 +120,7 @@ const CMP_ROWS = [
   ["Πιο παιγμένος", d => d.mostTxt, null, 0],
   ["% games στον πιο παιγμένο", d => pc(d.oneTrick), null, 0],
   ["% games στους top 3", d => pc(d.top3), null, 0],
-  ["Καλύτερος (≥10g, adj WR)", d => d.bestTxt, d => d.bestAdj, 1],
+  ["Καλύτερος για climb (score)", d => d.bestTxt, d => d.bestSc, 1],
   ["LP/game με τον καλύτερο", d => sg(d.bestLp, 1), d => d.bestLp, 1],
   ["Χειρότερος (≥10g)", d => d.worstTxt, null, 0],
   ["WR σε champions με <5 games", d => d.fewWr == null ? "-" : `${pc(d.fewWr)} <small>${d.fewG}g</small>`, d => d.fewWr, 1],

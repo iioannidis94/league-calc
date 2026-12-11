@@ -138,6 +138,9 @@ tbody tr:hover { background: var(--card2); }
 .pool-t td.hi { color: var(--fg); font-weight: 600; }
 .pool-t td.lo { color: var(--dim); }
 td.goal { color: var(--acc); }
+.pool-t td.arch, .pool-t th[data-ps="arch"] { text-align: left; white-space: nowrap; }
+.pool-t td.arch select { padding: 2px 4px; font-size: .75rem; max-width: 150px; background: transparent; border-color: var(--line); color: var(--mut); }
+.pool-t td.score { color: var(--fg); font-weight: 600; }
 
 /* Πρόοδος */
 .prog-chart { width: 100%; height: auto; display: block; margin: 6px 0 12px; }
