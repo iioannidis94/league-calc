@@ -1,36 +1,16 @@
-const TIERS = ["Iron","Bronze","Silver","Gold","Platinum","Emerald","Diamond","Master","Grandmaster","Challenger"];
-const DIVS = ["IV","III","II","I"];
-const APEX = 7; // Master+ δεν έχουν divisions
 const KEY = "lolCalcState";
 const $ = id => document.getElementById(id);
 
-let S = { cur: 0, tgt: 0, gain: 20, loss: 18, w: 0, l: 0, history: [], glog: [] };
+let S = { cur: 0, tgt: 0, gain: 20, loss: 18, w: 0, l: 0, dodges: 0, net: 0, shield: 0, sessions: [], landing: 50, history: [], glog: [] };
 try { Object.assign(S, JSON.parse(localStorage.getItem(KEY)) || {}); } catch {}
 
 // Κάθε queue (solo/flex) έχει δικά του rank, στόχο, LP, W/L, ιστορικό και roster
 const QUEUES = { solo: "Solo/Duo", flex: "Flex 5v5" };
-const QFIELDS = ["cur", "tgt", "gain", "loss", "w", "l", "history", "glog", "start", "rw", "rl", "roster"];
+const QFIELDS = ["cur", "tgt", "gain", "loss", "w", "l", "dodges", "net", "shield", "sessions", "history", "glog", "start", "rw", "rl", "roster"];
 if (!QUEUES[S.q]) S.q = "solo";
 S.queues = S.queues || {};
 function stash() { S.queues[S.q] = Object.fromEntries(QFIELDS.map(k => [k, S[k]])); }
 const save = () => { stash(); localStorage.setItem(KEY, JSON.stringify(S)); };
-
-// Συνολικά LP -> {tier, div, lp}
-function fromTotal(t) {
-  t = Math.max(0, Math.round(t));
-  if (t >= APEX * 400) {
-    const a = t - APEX * 400;
-    return { tier: 7, div: 0, lp: a };
-  }
-  return { tier: Math.floor(t / 400), div: Math.floor((t % 400) / 100), lp: t % 100 };
-}
-function toTotal(tier, div, lp) {
-  return tier >= APEX ? APEX * 400 + lp : tier * 400 + div * 100 + lp;
-}
-const label = t => {
-  const r = fromTotal(t);
-  return r.tier >= APEX ? `Master+ ${r.lp} LP` : `${TIERS[r.tier]} ${DIVS[r.div]} ${r.lp} LP`;
-};
 
 function fillSelects(prefix) {
   const t = $(prefix + "Tier");
@@ -61,6 +41,10 @@ function render() {
   $("lossLp").value = S.loss;
   $("w").textContent = S.w;
   $("l").textContent = S.l;
+  $("coef").value = S.coef || 20; $("mpw").value = S.mpw || 25;
+  $("shield").value = S.shield || 0;
+  $("landing").value = S.landing ?? 50;
+  $("dodges").textContent = S.dodges || 0;
   $("curLabel").textContent = label(S.cur);
   $("tgtLabel").textContent = label(S.tgt);
 
@@ -69,20 +53,28 @@ function render() {
   const rg = (S.rw || 0) + (S.rl || 0);
   $("rGames").textContent = rg ? `${rg} (${S.rw}W / ${S.rl}L)` : "-";
   $("rWr").textContent = rg ? Math.round(S.rw / rg * 100) + "%" : "-";
-  const gap = (S.gain - S.loss) * 20; // MMR - rank, σε LP
+  const coef = S.coef || 20, mpw = S.mpw || 25;
+  const gap = (S.gain - S.loss) * coef; // MMR - rank, σε LP
   const n = (S.glog || []).filter(g => g.real).slice(-AVG_N).length;
   const spread = n ? Math.round(100 / Math.sqrt(n)) : 0; // λιγότερα δεδομένα = μεγαλύτερο εύρος
   $("mmr").textContent = label(Math.max(0, S.cur + gap)) + (spread ? ` (±${spread} LP)` : "");
+  $("mmrRange").textContent = spread ? `Εύρος διαφοράς MMR − rank: ${gap - spread >= 0 ? "+" : "−"}${Math.abs(gap - spread)} έως ${gap + spread >= 0 ? "+" : "−"}${Math.abs(gap + spread)} LP` : "";
   $("avgInfo").textContent = n ? `Μέσος όρος από τα τελευταία ${n} games με πραγματικά LP: +${S.gain} / −${S.loss}` : "Γράψε τα πραγματικά LP σε κάθε game για αυτόματο υπολογισμό LP/Win και LP/Loss.";
-  const MMR_PER_WIN = 25;
-  $("mmrWins").textContent = gap >= 0 ? "Ήδη ίσο/πάνω" : MMR_PER_WIN > S.gain ? Math.ceil(-gap / (MMR_PER_WIN - S.gain)) : "∞";
+  $("mmrWins").textContent = gap >= 0 ? "Ήδη ίσο/πάνω" : mpw > S.gain ? Math.ceil(-gap / (mpw - S.gain)) : "∞";
 
   if (S.start == null) S.start = S.cur;
   const span = S.tgt - S.start;
   const pct = span <= 0 ? 100 : Math.min(100, Math.max(0, (S.cur - S.start) / span * 100));
   $("bar").style.width = pct + "%";
+  const net = S.net || 0, nc = net < 0 ? "var(--loss)" : "var(--win)";
+  $("bar").style.background = net === 0 ? "" : nc;
+  $("net").textContent = (net > 0 ? "+" : net < 0 ? "−" : "") + Math.abs(net) + " LP";
+  $("net").style.color = net === 0 ? "" : nc;
+  $("netInfo").textContent = net > 0 ? `${net} LP πάνω από την αρχή του session` : net < 0 ? `${-net} LP κάτω από την αρχή του session` : "Στα ίδια LP με την αρχή του session";
+  $("netInfo").style.color = net === 0 ? "" : nc;
 
   const remain = S.tgt - S.cur;
+  $("targetWarn").textContent = S.tgt <= S.cur ? "Ο στόχος είναι ίσος ή χαμηλότερα από το τωρινό rank." : "";
   $("remain").textContent = remain > 0 ? remain : "✔ Έφτασες!";
   $("winsOnly").textContent = remain <= 0 ? 0 : Math.ceil(remain / Math.max(1, S.gain));
 
@@ -99,6 +91,7 @@ function render() {
     rows.push(`<tr><td>${wr}%</td><td>${net.toFixed(1)}</td><td>${games}</td><td style="color:var(--win)">${wins}</td><td style="color:var(--loss)">${losses}</td></tr>`);
   }
   $("tbl").innerHTML = rows.join("");
+  renderExtras(remain);
   save();
 }
 
@@ -110,8 +103,14 @@ function onManualChange() {
   S.start = S.cur;
   render();
 }
+$("shield").addEventListener("change", () => { S.shield = Math.max(0, Math.floor(+$("shield").value) || 0); render(); });
+$("landing").addEventListener("change", () => { S.landing = Math.min(99, Math.max(0, Math.floor(+$("landing").value) || 0)); render(); });
 ["curTier", "curDiv", "curLp", "tgtTier", "tgtDiv", "tgtLp", "gain", "lossLp"].forEach(id => $(id).addEventListener("change", onManualChange));
 
+["coef", "mpw"].forEach(id => $(id).addEventListener("change", () => {
+  S[id] = Math.max(1, +$(id).value || 1);
+  render();
+}));
 ["rw", "rl"].forEach(id => $(id).addEventListener("change", () => {
   S.rw = Math.max(0, +$("rw").value || 0);
   S.rl = Math.max(0, +$("rl").value || 0);
@@ -120,6 +119,7 @@ function onManualChange() {
 
 // LP/Win και LP/Loss = μέσος όρος των τελευταίων AVG_N games με πραγματικά LP
 const AVG_N = 10;
+const DODGE_LP = 5;
 function recalcAvg() {
   const real = (S.glog || []).filter(g => g.real);
   for (const [win, key] of [[true, "gain"], [false, "loss"]]) {
@@ -129,11 +129,15 @@ function recalcAvg() {
 }
 function game(win, lp) {
   S.glog = S.glog || [];
-  S.history.push({ cur: S.cur, w: S.w, l: S.l, n: S.glog.length });
+  S.history.push({ cur: S.cur, w: S.w, l: S.l, d: S.dodges || 0, s: S.net || 0, sh: S.shield || 0, n: S.glog.length });
   const real = lp != null && lp > 0;
   const d = real ? Math.round(lp) : win ? S.gain : S.loss;
   S.glog.push({ win, d, real });
-  if (win) { S.w++; S.cur += d; } else { S.l++; S.cur = Math.max(0, S.cur - d); }
+  const before = S.cur;
+  if (win) { S.w++; S.cur += d; } else { S.l++; S.cur = applyLoss(S.cur, d, S.shield, S.landing ?? 50); }
+  S.shield = nextShield(before, S.cur, S.shield || 0);
+  S.glog[S.glog.length - 1].cur = S.cur;
+  S.net = (S.net || 0) + S.cur - before;
   if (real) recalcAvg();
   render();
 }
@@ -146,10 +150,24 @@ $("addWin").onclick = () => addGame(true);
 $("addLoss").onclick = () => addGame(false);
 $("undo").onclick = () => {
   const h = S.history.pop();
-  if (h) { S.cur = h.cur; S.w = h.w; S.l = h.l; if (h.n != null) S.glog.length = h.n; recalcAvg(); render(); }
+  if (h) { S.cur = h.cur; S.w = h.w; S.l = h.l; S.dodges = h.d || 0; S.net = h.s || 0; S.shield = h.sh || 0; if (h.n != null) S.glog.length = h.n; recalcAvg(); render(); }
 };
-$("reset").onclick = () => { S.w = S.l = 0; S.history = []; S.start = S.cur; render(); };
+$("dodge").onclick = () => {
+  S.history.push({ cur: S.cur, w: S.w, l: S.l, d: S.dodges || 0, s: S.net || 0, sh: S.shield || 0, n: (S.glog || []).length });
+  S.dodges = (S.dodges || 0) + 1;
+  const before = S.cur;
+  S.cur = applyLoss(S.cur, DODGE_LP, S.shield, S.landing ?? 50);
+  S.net = (S.net || 0) + S.cur - before;
+  render();
+};
+$("reset").onclick = () => {
+  if (S.w + S.l + (S.dodges || 0) > 0) {
+    S.sessions = S.sessions || [];
+    S.sessions.push({ date: new Date().toISOString(), w: S.w, l: S.l, dodges: S.dodges || 0, net: S.net || 0, cur: S.cur });
+  }
+  S.w = S.l = S.dodges = S.net = 0; S.history = []; S.start = S.cur; render(); };
 
+if (S.sim) { $("simWr").value = S.sim.wr || ""; $("simX").value = S.sim.x || 3; $("simY").value = S.sim.y || 5; $("simN").value = S.sim.n || 20; $("goalDate").value = S.sim.date || ""; }
 render();
 
 // ---- Roster ----
@@ -257,8 +275,124 @@ $("queue").value = S.q;
 $("queue").addEventListener("change", e => {
   stash();
   S.q = e.target.value;
-  const d = { cur: 0, tgt: 0, gain: 20, loss: 18, w: 0, l: 0, history: [], glog: [], start: null, rw: 0, rl: 0, roster: null };
+  const d = { cur: 0, tgt: 0, gain: 20, loss: 18, w: 0, l: 0, dodges: 0, net: 0, shield: 0, sessions: [], history: [], glog: [], start: null, rw: 0, rl: 0, roster: null };
   Object.assign(S, d, S.queues[S.q] || {});
   S.roster = fixRoster(S.roster);
   render(); renderRoster();
+});
+
+// ---- Streaks / tilt ----
+function renderStreak() {
+  const g = (S.glog || []).map(x => x.win);
+  let n = 0;
+  for (let i = g.length - 1; i >= 0 && g[i] === g[g.length - 1]; i--) n++;
+  const tiltN = Math.max(1, S.tiltN || 3);
+  const el = $("streak");
+  if (!g.length) { el.textContent = "-"; el.style.color = ""; $("tilt").textContent = ""; return; }
+  const win = g[g.length - 1];
+  el.textContent = `${n} ${win ? (n > 1 ? "Wins" : "Win") : (n > 1 ? "Losses" : "Loss")} στη σειρά`;
+  el.style.color = win ? "var(--win)" : "var(--loss)";
+  $("tiltN").value = tiltN;
+  $("tilt").textContent = !win && n >= tiltN ? `⚠ ${n} losses στη σειρά. Κάνε διάλειμμα.` : "";
+}
+$("tiltN").addEventListener("change", () => { S.tiltN = Math.max(1, Math.floor(+$("tiltN").value) || 3); renderStreak(); save(); });
+
+// ---- Προσομοίωση ----
+// Πιθανότητα να φτάσεις τον στόχο (ανά οποιοδήποτε σημείο) μέσα σε n games: Monte Carlo με σταθερά gain/loss
+function reachProb(cur, tgt, wr, n, runs = 3000) {
+  let hit = 0;
+  for (let r = 0; r < runs; r++) {
+    let c = cur, sh = S.shield || 0;
+    for (let i = 0; i < n && c < tgt; i++) {
+      const b = c;
+      c = Math.random() < wr ? c + S.gain : applyLoss(c, S.loss, sh, S.landing ?? 50);
+      sh = nextShield(b, c, sh);
+    }
+    if (c >= tgt) hit++;
+  }
+  return hit / runs;
+}
+function simWr() {
+  const v = $("simWr").value;
+  if (v !== "") return Math.min(100, Math.max(0, +v)) / 100;
+  const g = (S.rw || 0) + (S.rl || 0);
+  return g ? S.rw / g : 0.5;
+}
+function renderSim() {
+  const wr = simWr(), remain = S.tgt - S.cur;
+  $("simWr").placeholder = Math.round(wr * 1000) / 10;
+  const net = wr * S.gain - (1 - wr) * S.loss;
+  const X = Math.max(0, Math.floor(+$("simX").value) || 0), Y = Math.max(X, Math.floor(+$("simY").value) || 0);
+  let cur = S.cur;
+  cur = Math.max(0, cur + X * S.gain - (Y - X) * S.loss);
+  $("simResult").textContent = `Αν κερδίσεις ${X} από τα ${Y}: ${label(cur)} (${cur - S.cur >= 0 ? "+" : "−"}${Math.abs(cur - S.cur)} LP)`;
+  const N = Math.max(1, Math.floor(+$("simN").value) || 1);
+  $("simProb").textContent = remain <= 0 ? "100%" : Math.round(reachProb(S.cur, S.tgt, wr, N) * 100) + "%";
+  const days = $("goalDate").value ? Math.ceil((new Date($("goalDate").value) - new Date(new Date().toDateString())) / 864e5) : 0;
+  const need = remain <= 0 ? 0 : net > 0 ? Math.ceil(remain / net) : null;
+  $("goalInfo").textContent = need == null ? "Με αυτό το winrate δεν φτάνεις τον στόχο (LP/game ≤ 0)."
+    : need === 0 ? "Έχεις ήδη φτάσει τον στόχο."
+    : `Χρειάζονται περίπου ${need} games` + (days > 0 ? ` → ${(need / days).toFixed(1)} games/μέρα για ${days} μέρες.` : days === 0 && $("goalDate").value ? " (η ημερομηνία είναι σήμερα ή πέρασε)." : ".");
+}
+["simWr", "simX", "simY", "simN", "goalDate"].forEach(id => $(id).addEventListener("change", () => {
+  S.sim = { wr: $("simWr").value, x: $("simX").value, y: $("simY").value, n: $("simN").value, date: $("goalDate").value };
+  renderSim(); save();
+}));
+
+// ---- Γράφημα LP ----
+function drawLine(c, pts) {
+  const ctx = c.getContext("2d");
+  const w = c.width = c.clientWidth || 600, h = c.height = 180;
+  ctx.clearRect(0, 0, w, h);
+  const vals = pts.map(p => p.v), lo = Math.min(...vals), hi = Math.max(...vals), pad = 24;
+  const X = i => pts.length === 1 ? w / 2 : pad + i * (w - 2 * pad) / (pts.length - 1);
+  const Yp = v => hi === lo ? h / 2 : h - pad - (v - lo) / (hi - lo) * (h - 2 * pad);
+  ctx.strokeStyle = "#c8aa6e"; ctx.fillStyle = "#e8ecf5"; ctx.font = "11px system-ui"; ctx.lineWidth = 2;
+  ctx.beginPath();
+  pts.forEach((p, i) => i ? ctx.lineTo(X(i), Yp(p.v)) : ctx.moveTo(X(i), Yp(p.v)));
+  ctx.stroke();
+  pts.forEach((p, i) => {
+    ctx.beginPath(); ctx.arc(X(i), Yp(p.v), 3, 0, 7); ctx.fill();
+    if (pts.length <= 12) ctx.fillText(p.d, X(i) - 12, h - 6);
+  });
+  ctx.fillText(label(hi), 4, 12);
+  if (hi !== lo) ctx.fillText(label(lo), 4, h - 16);
+}
+function renderChart() {
+  const pts = (S.sessions || []).map(x => ({ v: x.cur, d: x.date.slice(5, 10) }));
+  pts.push({ v: S.cur, d: "τώρα" });
+  drawLine($("chart"), pts);
+  // Ανά game στο τρέχον session (μόνο games που έχουν καταγραφεί με rank)
+  const g = (S.glog || []).filter(x => x.cur != null);
+  const start = S.cur - (S.net || 0);
+  drawLine($("chartGames"), [{ v: start, d: "αρχή" }, ...g.map((x, i) => ({ v: x.cur, d: String(i + 1) }))]);
+}
+function renderSessions() {
+  const rows = (S.sessions || []).slice().reverse().slice(0, 10).map(x =>
+    `<tr><td>${x.date.slice(0, 10)}</td><td style="color:var(--win)">${x.w}W</td><td style="color:var(--loss)">${x.l}L</td><td>${x.dodges || 0}</td><td style="color:${x.net < 0 ? "var(--loss)" : "var(--win)"}">${x.net > 0 ? "+" : ""}${x.net}</td><td>${label(x.cur)}</td></tr>`);
+  $("sessions").innerHTML = rows.join("") || "<tr><td colspan='6'><small>Δεν υπάρχουν ακόμα sessions. Αποθηκεύονται όταν πατάς Reset session.</small></td></tr>";
+}
+function renderExtras(remain) {
+  renderStreak(); renderSim(); renderSessions(); renderChart();
+}
+
+// ---- Export / Import ----
+$("export").onclick = () => {
+  save();
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([localStorage.getItem(KEY)], { type: "application/json" }));
+  a.download = `lol-calc-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+};
+$("import").addEventListener("change", async e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    if (typeof d !== "object" || d === null || !("cur" in d || "queues" in d)) throw new Error("bad");
+    if (!confirm("Αντικατάσταση των τωρινών δεδομένων;")) return;
+    localStorage.setItem(KEY, JSON.stringify(d));
+    location.reload();
+  } catch { alert("Μη έγκυρο αρχείο JSON"); }
 });

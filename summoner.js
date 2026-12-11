@@ -1,23 +1,9 @@
-const TIERS = ["Iron","Bronze","Silver","Gold","Platinum","Emerald","Diamond","Master","Grandmaster","Challenger"];
-const DIVS = ["IV","III","II","I"];
-const APEX = 7;
 const MMR_PER_WIN = 25;
 const KEY = "lolSummonerState";
 const $ = id => document.getElementById(id);
 
 const S = { url: "", queue: "solo", cur: 0, tgt: 0, w: 0, l: 0, gain: 20, loss: 18 };
 try { Object.assign(S, JSON.parse(localStorage.getItem(KEY)) || {}); } catch {}
-
-function fromTotal(t) {
-  t = Math.max(0, Math.round(t));
-  if (t >= APEX * 400) return { tier: APEX, div: 0, lp: t - APEX * 400 };
-  return { tier: Math.floor(t / 400), div: Math.floor((t % 400) / 100), lp: t % 100 };
-}
-const toTotal = (tier, div, lp) => tier >= APEX ? APEX * 400 + lp : tier * 400 + div * 100 + lp;
-const label = t => {
-  const r = fromTotal(t);
-  return r.tier >= APEX ? `Master+ ${r.lp} LP` : `${TIERS[r.tier]} ${DIVS[r.div]} ${r.lp} LP`;
-};
 
 ["cur", "tgt"].forEach(p => {
   TIERS.slice(0, APEX).forEach((n, i) => $(p + "Tier").add(new Option(n, i)));
@@ -90,16 +76,20 @@ const PROXIES = [
   u => "https://api.allorigins.win/raw?url=" + encodeURIComponent(u),
   u => "https://corsproxy.io/?url=" + encodeURIComponent(u),
   u => "https://api.codetabs.com/v1/proxy?quest=" + encodeURIComponent(u),
+  u => "https://corsproxy.org/?" + encodeURIComponent(u),
+  u => "https://thingproxy.freeboard.io/fetch/" + u,
+  u => "https://api.allorigins.win/get?url=" + encodeURIComponent(u),
 ];
 
 async function fetchHtml(url) {
   let err;
   for (const p of PROXIES) {
     try {
-      const r = await fetch(p(url));
+      const r = await fetch(p(url), { signal: AbortSignal.timeout(10000) });
       if (!r.ok) throw new Error("HTTP " + r.status);
-      const t = await r.text();
-      if (t.length > 2000) return t;
+      let t = await r.text();
+      if (t.startsWith('{"contents"')) t = JSON.parse(t).contents || "";
+      if (t.length > 2000 && t.includes("lolg-pr__")) return t;
     } catch (e) { err = e; }
   }
   throw err || new Error("empty response");
@@ -127,6 +117,22 @@ function parseSummoner(html, queue) {
   return out;
 }
 
+function apply(found, st, url) {
+  if (found.cur == null && found.w == null) throw new Error("δεν βρέθηκαν στοιχεία (unranked σε αυτό το queue ή άλλαξε η σελίδα)");
+  Object.assign(S, found, { url, queue: $("queue").value });
+  if (S.tgt <= S.cur) S.tgt = Math.min(S.cur + 400, 9 * 400);
+  render();
+  const got = [found.cur != null && "rank/LP", found.w != null && "W/L"].filter(Boolean).join(" + ");
+  st.innerHTML = `<small style='color:var(--win)'>Βρέθηκαν: ${got}. Έλεγξε/διόρθωσε τα πεδία αν χρειάζεται.</small>`;
+}
+
+// Εναλλακτικά: επικόλληση του source της σελίδας (Ctrl+U -> αντιγραφή όλων)
+$("parseHtml").onclick = () => {
+  const st = $("status");
+  try { apply(parseSummoner($("html").value, $("queue").value), st, $("url").value.trim()); }
+  catch (e) { st.innerHTML = `<small style='color:var(--loss)'>Αποτυχία (${e.message}).</small>`; }
+};
+
 async function load() {
   const url = $("url").value.trim();
   const st = $("status");
@@ -136,15 +142,9 @@ async function load() {
   }
   st.innerHTML = "<small>Φόρτωση…</small>";
   try {
-    const found = parseSummoner(await fetchHtml(url), $("queue").value);
-    if (found.cur == null && found.w == null) throw new Error("δεν βρέθηκαν στοιχεία (unranked σε αυτό το queue ή άλλαξε η σελίδα)");
-    Object.assign(S, found, { url, queue: $("queue").value });
-    if (S.tgt <= S.cur) S.tgt = Math.min(S.cur + 400, 9 * 400);
-    render();
-    const got = [found.cur != null && "rank/LP", found.w != null && "W/L"].filter(Boolean).join(" + ");
-    st.innerHTML = `<small style='color:var(--win)'>Βρέθηκαν: ${got}. Έλεγξε/διόρθωσε τα πεδία αν χρειάζεται.</small>`;
+    apply(parseSummoner(await fetchHtml(url), $("queue").value), st, url);
   } catch (e) {
-    st.innerHTML = `<small style='color:var(--loss)'>Αποτυχία ανάγνωσης (${e.message}). Συμπλήρωσε χειροκίνητα.</small>`;
+    st.innerHTML = `<small style='color:var(--loss)'>Αποτυχία ανάγνωσης (${e.message}). Άνοιξε τη σελίδα, πάτα Ctrl+U, αντίγραψε όλο το source και επικόλλησέ το στο πλαίσιο «Επικόλληση source», ή συμπλήρωσε χειροκίνητα.</small>`;
   }
 }
 $("load").onclick = load;
