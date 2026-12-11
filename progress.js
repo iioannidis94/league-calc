@@ -12,7 +12,8 @@ function takeSnapshot(a, prev) {
   }
   const list = a.champs?.queues?.soloqueue || a.profile?.queues?.soloqueue?.champions || [];
   const c = {};
-  list.filter(x => x.games).forEach(x => { c[x.name] = [x.games, x.wins ?? Math.round(x.games * (x.wr || 0))]; });
+  // [games, wins, kills, deaths, assists] ανά champion, για να φαίνεται αργότερα και η πορεία του KDA
+  list.filter(x => x.games).forEach(x => { c[x.name] = [x.games, x.wins ?? Math.round(x.games * (x.wr || 0)), x.kda?.k ?? null, x.kda?.d ?? null, x.kda?.a ?? null]; });
   return { t: Date.now(), r, c: Object.keys(c).length ? c : prev?.c || {} };
 }
 
@@ -38,7 +39,8 @@ function snapDiff(p, s) {
     const dw = (b[1] ?? 0) - (a[1] ?? 0), dl = (b[2] ?? 0) - (a[2] ?? 0), dlp = b[0] - a[0];
     if (dw || dl || dlp) out.push(`${n}: ${dw || dl ? `${dw}W ${dl}L, ` : ""}${dlp >= 0 ? "+" : "−"}${Math.abs(dlp)} LP → ${label(b[0])}`);
   }
-  const ch = Object.entries(s.c || {}).map(([k, v]) => { const o = p.c?.[k] || [0, 0]; return [k, v[1] - o[1], v[0] - v[1] - (o[0] - o[1])]; })
+  // Μόνο champions που υπήρχαν και στο προηγούμενο (αλλιώς το πρώτο paste της σελίδας Champions θα έβγαζε ψεύτικα «νέα» games)
+  const ch = Object.entries(s.c || {}).filter(([k]) => p.c?.[k]).map(([k, v]) => { const o = p.c[k]; return [k, v[1] - o[1], v[0] - v[1] - (o[0] - o[1])]; })
     .filter(([, w, l]) => w > 0 || l > 0).sort((x, y) => y[1] + y[2] - x[1] - x[2]).slice(0, 3);
   if (ch.length) out.push(ch.map(([k, w, l]) => `${k} ${w}-${l}`).join(", "));
   return out.length ? `Από ${ago(p.t)}: ` + out.join(" · ") : "";

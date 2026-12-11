@@ -1,7 +1,7 @@
 // Service worker: η εφαρμογή ανοίγει και offline. Network-first για τα αρχεία του site (ώστε κάθε αλλαγή
 // στο GitHub Pages να φαίνεται αμέσως), με fallback στο cache όταν δεν υπάρχει σύνδεση.
-const CACHE = "league-calc-v1";
-const SHELL = ["./", "index.html", "style.css", "rank.js", "parser.js", "accounts.js", "app.js", "champs.js", "summoners.js", "compare.js", "progress.js",
+const CACHE = "league-calc-v3";
+const SHELL = ["./", "index.html", "style.css", "rank.js", "parser.js", "traits.js", "accounts.js", "app.js", "champs.js", "summoners.js", "compare.js", "progress.js",
   "manifest.webmanifest", "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png"];
 
 self.addEventListener("install", e => {

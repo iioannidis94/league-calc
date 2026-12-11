@@ -103,6 +103,9 @@
 
   <section class="card" id="poolCard">
     <div class="card-head"><h2>Champion pool</h2><small id="poolMeta"></small><div class="spacer"></div>
+      <label class="inline-sel" title="Πόσο μετράει το αρχέτυπο (δυναμικό soloQ) στην κατάταξη. 0 = μόνο τα δικά σου στατιστικά">Δυναμικό soloQ <select id="poolW"><option value="0">0 (μόνο stats)</option><option value="0.5">μικρό</option><option value="1">κανονικό</option><option value="2">μεγάλο</option></select></label>
+      <label class="inline-sel" title="Πόσο μετράει το K/D/A του champion σε σχέση με τον μέσο όρο σου">KDA <select id="poolK"><option value="0">0</option><option value="1">κανονικό</option><option value="2">μεγάλο</option></select></label>
+      <label class="inline-sel" title="Πόσο «τιμωρούνται» οι champions με λίγα games">Σιγουριά <select id="poolZ"><option value="0.5">χαλαρή</option><option value="1">κανονική</option><option value="1.65">αυστηρή</option></select></label>
       <label class="inline-sel">Ελάχιστα games <select id="poolMin"><option>1</option><option>3</option><option selected>5</option><option>10</option><option>20</option></select></label></div>
     <div id="pool"></div>
   </section>
@@ -249,6 +252,7 @@
 <script src="rank.js"></script>
 <script src="parser.js"></script>
 <script src="accounts.js"></script>
+<script src="traits.js"></script>
 <script src="app.js"></script>
 <script src="champs.js"></script>
 <script src="summoners.js"></script>
