@@ -6,6 +6,10 @@
 <meta name="color-scheme" content="dark">
 <title>LoL Rank Calculator</title>
 <link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="theme-color" content="#0b0e14">
 </head>
 <body>
 
@@ -32,9 +36,10 @@
       <div class="bar"><div id="bar"></div></div>
       <small><span id="remain">-</span><span id="winsOnly"></span></small>
       <small id="targetWarn" class="neg"></small>
+      <small id="shieldInfo"></small>
     </div>
     <div class="kpi main">
-      <span class="lbl">Wins για τον στόχο</span>
+      <span class="lbl">Wins για τον στόχο <span class="wr-seg" role="group" aria-label="WR για τον υπολογισμό"><button data-wr="season">σεζόν</button><button data-wr="recent">πρόσφατα</button><button data-wr="50">50%</button><button data-wr="55">55%</button></span></span>
       <div class="val xl" id="heroWins">-</div>
       <small id="heroWinsSub"></small>
     </div>
@@ -42,6 +47,7 @@
       <span class="lbl">LP ανά win · loss</span>
       <div class="val"><span class="pos" id="heroGain"></span> <span class="sep">/</span> <span class="neg" id="heroLoss"></span></div>
       <small id="avgInfo"></small>
+      <small id="lpTrend"></small>
     </div>
     <div class="kpi">
       <span class="lbl" id="simProbLbl">Πιθανότητα</span>
@@ -54,6 +60,8 @@
       <small id="mmrRange"></small>
     </div>
   </section>
+
+  <section class="coach" id="coach" hidden></section>
 
   <div class="dash">
     <!-- Session -->
@@ -97,6 +105,11 @@
     <div class="card-head"><h2>Champion pool</h2><small id="poolMeta"></small><div class="spacer"></div>
       <label class="inline-sel">Ελάχιστα games <select id="poolMin"><option>1</option><option>3</option><option selected>5</option><option>10</option><option>20</option></select></label></div>
     <div id="pool"></div>
+  </section>
+
+  <section class="card" id="progCard">
+    <div class="card-head"><h2>Πρόοδος (από τα imports)</h2></div>
+    <div id="progress"></div>
   </section>
 
   <!-- Λεπτομέρειες: κλειστές by default -->
@@ -170,6 +183,7 @@
     <div class="spacer"></div>
     <button class="btn" id="sumCompare">Σύγκριση</button>
     <button class="btn" id="sumBackup">Backup όλων</button>
+    <button class="btn" id="sumAuto" title="Γράφει μόνο του backup σε αρχείο του υπολογιστή μετά από κάθε import (Chrome/Edge)">Αυτόματο backup</button>
     <label class="btn">Επαναφορά<input id="sumRestore" type="file" accept="application/json" hidden></label>
   </div>
   <div id="sumList"></div>
@@ -239,5 +253,6 @@
 <script src="champs.js"></script>
 <script src="summoners.js"></script>
 <script src="compare.js"></script>
+<script src="progress.js"></script>
 </body>
 </html>

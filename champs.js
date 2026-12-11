@@ -76,6 +76,7 @@ function poolInsights({ rows, base, games, remain }) {
 }
 
 function renderPool() {
+  renderCoach();
   const box = $("pool");
   if (!box) return;
   const ch = acc().champs, list = ch?.queues?.[POOL_QMAP[S.q]];
@@ -119,5 +120,34 @@ function renderPool() {
     renderPool();
   });
 }
+// ---- Coach: μία γραμμή στην κορυφή με το «τι να κάνω σήμερα» ----
+function renderCoach() {
+  const box = $("coach");
+  if (!box) return;
+  const list = acc().champs?.queues?.[POOL_QMAP[S.q]] || queueData(S.q)?.champions || [];
+  const items = [], name = c => `<b>${esc(c.name)}</b>`;
+  if (list.length) {
+    const d = poolRows(list);
+    const good = d.rows.filter(c => c.games >= POOL_MIN && c.lp > 0).sort((a, b) => b.lp - a.lp).slice(0, 2);
+    const bad = d.rows.filter(c => c.tag === "bad").sort((a, b) => a.adj - b.adj).slice(0, 2);
+    if (good.length) items.push(`<span><span class="lbl">Παίξε</span>${good.map(c => `${name(c)} <small>${signed(c.lp, 1)} LP/g${c.need ? ` · ${c.need}g` : ""}</small>`).join(" · ")}</span>`);
+    if (bad.length) items.push(`<span><span class="lbl">Απόφυγε</span>${bad.map(c => `<span class="bad">${esc(c.name)}</span> <small>${wrPct(c.wr)}</small>`).join(" · ")}</span>`);
+    const few = d.rows.filter(c => c.games < 5), fg = few.reduce((t, c) => t + c.games, 0);
+    if (fg >= 10) { const fw = few.reduce((t, c) => t + (c.wins || 0), 0) / fg; if (fw < d.base - 0.02) items.push(`<span><span class="lbl">Blind picks</span><span class="bad">${wrPct(fw)}</span> <small>σε ${fg} games</small></span>`); }
+  }
+  const rm = recentMatches();
+  if (rm.length) {
+    const w = rm.filter(m => m.result === "win").length;
+    items.push(`<span><span class="lbl">Φόρμα</span>${w}W ${rm.length - w}L <small>τελευταία ${rm.length}</small></span>`);
+  }
+  const g = (S.glog || []).map(x => x.win);
+  let ls = 0;
+  for (let i = g.length - 1; i >= 0 && g[i] === false; i--) ls++;
+  if (!g.length) for (const m of rm) { if (m.result === "loss") ls++; else break; }
+  if (ls >= Math.max(1, S.tiltN || 3)) items.push(`<span class="bad"><b>Διάλειμμα:</b> ${ls} losses στη σειρά</span>`);
+  box.hidden = !items.length;
+  box.innerHTML = items.join("");
+}
+
 $("poolMin").addEventListener("change", renderPool);
 renderPool();

@@ -74,26 +74,49 @@ node scripts/fetch-champions.mjs
 
 **Για στόχο ανά champion / lane:** στα «Champions & lanes» και στο «Champion pool» κάθε champion (και κάθε lane) δείχνει πόσα games και wins χρειάζεσαι για τον στόχο αν παίζεις μόνο αυτόν, με το WR του (διορθωμένο για λίγα games) και τα τωρινά LP ανά win/loss. Τα νούμερα ενημερώνονται αμέσως όταν αλλάζεις στόχο, LP ή rank (και με κάθε +Win/+Loss).
 
-## Τι μένει
+## Πρόοδος, coach, PWA
+- **Πρόοδος (από τα imports):** κάθε paste κρατά ένα στιγμιότυπο (rank, W/L, champions) ανά summoner. Η κάρτα «Πρόοδος» δείχνει γράφημα rank στον χρόνο με τη γραμμή του στόχου, LP από την αρχή και πίνακα με τις αλλαγές ανά paste. Μετά από κάθε import βγαίνει diff, π.χ. «Από χθες: Solo/Duo 4W 1L, +54 LP · Lissandra 3-1».
+- **Hero:** επιλογή WR για τον υπολογισμό (σεζόν / πρόσφατα / 50% / 55%), ώρες παιχνιδιού για τον στόχο (από τη μέση διάρκεια game), «≥X wins στα επόμενα 20», ένδειξη demotion shield και τάση LP από τα πρόσφατα games.
+- **Coach:** μία γραμμή κάτω από το hero με το τι να παίξεις (καλύτεροι για climb), τι να αποφύγεις, WR στα blind picks, πρόσφατη φόρμα και «Διάλειμμα» μετά από N losses.
+- **Streak** από τα πρόσφατα games του import όταν το session είναι άδειο.
+- **PWA:** εγκατάσταση σαν εφαρμογή (Chrome/Edge: εικονίδιο εγκατάστασης στη γραμμή διευθύνσεων, κινητό: «Προσθήκη στην αρχική οθόνη»), άνοιγμα και offline. Ο service worker (`sw.js`) είναι network-first, οπότε κάθε αλλαγή στο GitHub Pages φαίνεται αμέσως.
+- **Αυτόματο backup σε αρχείο** (Summoners → Αυτόματο backup, Chrome/Edge): διαλέγεις μία φορά αρχείο και γράφεται εκεί όλο το backup μετά από κάθε import.
+
+## Roadmap
+✅ = έγινε · ⬜ = μένει
+
 ### Γρήγορα stats
-- Χρόνος για τον στόχο: games × μέση διάρκεια game (από το import) → «~6 ώρες για Diamond».
-- «Χρειάζεσαι ≥ X W στα επόμενα 20» ως εναλλακτική διατύπωση στο hero.
-- Badge για το demotion shield («προστατευμένος για 4 games») και demotion shields στον πίνακα «Wins ανά winrate».
-- Επιλογή WR για το hero (σεζόν / τελευταία 20 / custom) με ένα κλικ.
+- ✅ Wins για τον στόχο στο hero, με επιλογή WR (σεζόν / πρόσφατα / 50% / 55%)
+- ✅ Ώρες παιχνιδιού για τον στόχο και «≥X wins στα επόμενα 20»
+- ✅ Badge για demotion shield
+- ⬜ Demotion shields και στον πίνακα «Wins ανά winrate» (στην πιθανότητα και στο +Win/+Loss ήδη μετράνε)
+- ⬜ Custom WR στο hero (π.χ. 53%) και «τι αν κάνω X/Y» δίπλα στον στόχο
 
 ### Import / δεδομένα
-- Το import να γεμίζει και το ιστορικό games (W/L + LP) ώστε sparkline, streaks και MMR εύρος να δουλεύουν από την πρώτη στιγμή.
-- Μεταβλητά LP: τάση του gain/loss από τα πρόσφατα games (ανεβαίνει/πέφτει) και χρήση της στην προσομοίωση αντί για σταθερό gain/loss.
-- Diff μεταξύ δύο imports: «από το προηγούμενο paste: +3W 1L, +38 LP».
-- Champion ανά game στο +Win/+Loss (από το roster) και KDA ανά champion.
+- ✅ LP ανά win/loss από τα πρόσφατα games του import
+- ✅ Ιστορικό από τα imports (στιγμιότυπα, γράφημα rank, diff από το προηγούμενο paste)
+- ✅ Champion pool από τη σελίδα Champions
+- ⬜ Τα πρόσφατα games του import να μπαίνουν και στο session (sparkline, MMR εύρος) με αναγνώριση διπλών, ώστε να μη χρειάζεται +Win/+Loss
+- ⬜ Μεταβλητά LP: η προσομοίωση να χρησιμοποιεί την τάση του gain/loss αντί για σταθερό +X/−Y (η τάση ήδη φαίνεται στο hero)
+- ⬜ Champion ανά game στο +Win/+Loss (από το roster) και KDA ανά champion
+- ⬜ Matchups: paste της σελίδας ενός champion → WR ανά αντίπαλο, «μην τον διαλέξεις απέναντι σε…»
+- ⬜ Duo: WR όταν παίζεις με συγκεκριμένους φίλους, αν το δείχνει η σελίδα
+- ⬜ Winrate ανά ώρα/μέρα, αν ο parser βγάλει timestamps από τα matches
+- ⬜ (Μεγάλο) Fetch με όνομα#tag μέσω Riot API και δικού proxy (Cloudflare Worker / Azure Function) με το key κρυφό. Το branch `feature/fetch-lab` έχει το πειραματικό lab και έτοιμο `proxy/worker.js`
 
 ### Ανάλυση
-- Πρόταση pick στο hero: καλύτερο champion ανά lane με αρκετά games.
-- Winrate ανά ώρα/μέρα, αν ο parser βγάλει timestamps από τα matches.
-- Tilt: WR μετά από 2+ losses στη σειρά, για να φαίνεται πότε αξίζει διάλειμμα.
+- ✅ Καλύτεροι / χειρότεροι champions, adj WR, games για στόχο ανά champion και lane
+- ✅ Coach γραμμή (παίξε / απόφυγε / blind picks / φόρμα / διάλειμμα)
+- ✅ Σύγκριση summoners (~50 πεδία) και κοινοί champions
+- ⬜ Tilt: WR μετά από 2+ losses στη σειρά (χρειάζεται μακρύτερο ιστορικό games)
+- ⬜ Πρόταση pick ανά lane (χρειάζεται ρόλο ανά champion από τη σελίδα Champions ανά lane)
 
 ### Ποιότητα / UX
-- PWA (manifest + service worker) για άνοιγμα σαν app και offline.
-- Επιλογή γλώσσας EL/EN, διαχωρισμός Master/Grandmaster/Challenger με πραγματικά όρια.
-- Σπάσιμο του `app.js` σε ES modules (`ui/`, `storage.js`, `calc.js`), χωρίς build. Οι υπολογισμοί rank βρίσκονται ήδη στο `rank.js`.
-- Ενημέρωση μόνο των κομματιών που αλλάζουν στο `render()` αντί για όλη τη σελίδα.
+- ✅ Full-screen dashboard, ήσυχο σκούρο design, shortcuts, Ctrl+V import
+- ✅ Πολλοί summoners με ομάδες, backup όλων, μόνιμη αποθήκευση, αυτόματο backup σε αρχείο
+- ✅ PWA (εγκατάσταση, offline)
+- ⬜ Επιλογή γλώσσας EL/EN
+- ⬜ Διαχωρισμός Master / Grandmaster / Challenger. Τα όρια GM/Challenger είναι ανά region και αλλάζουν καθημερινά, οπότε θέλει χειροκίνητο πεδίο ή import από τη σελίδα ladder
+- ⬜ Σπάσιμο του `app.js` σε ES modules (`ui/`, `storage.js`, `calc.js`), χωρίς build. Οι υπολογισμοί rank βρίσκονται ήδη στο `rank.js`
+- ⬜ UI tests με Playwright (import → hero → pool → σύγκριση) στο `npm test`
+- ⬜ Ενημέρωση μόνο των κομματιών που αλλάζουν στο `render()` αντί για όλη τη σελίδα
