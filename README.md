@@ -46,6 +46,25 @@ node scripts/fetch-champions.mjs
 
 Απόδοση: χωρίς frameworks/βιβλιοθήκες, το Monte Carlo τρέχει εκτός του click και μόνο όταν αλλάξουν οι παράμετροι, τα γραφήματα του ιστορικού ζωγραφίζονται μόνο όταν είναι ανοιχτά, οι εικόνες champions φορτώνουν lazy.
 
+## Summoners (πολλά accounts: δικά σου, smurfs, φίλων)
+Κάθε paste (σελίδα προφίλ ή Champions) δημιουργεί ή ενημερώνει έναν summoner (όνομα#tag + region). Ο καθένας κρατά τα δικά του: προφίλ, champion pool, rank, στόχο, LP ανά game, sessions και ιστορικό, ξεχωριστά για Solo/Duo και Flex.
+- **Summoners** (κουμπί στο top bar ή `A`): πίνακας με όλους για σύγκριση: rank, W/L, WR, LP/game, wins για τον στόχο τους, top champion, KDA/CS, πότε ενημερώθηκαν. Ταξινομείται με κλικ και έχει Solo/Duo ↔ Flex.
+- **Ομάδες:** Εγώ / Smurf / Φίλοι. Το dropdown του top bar τους δείχνει ομαδοποιημένους. Ο πρώτος summoner μπαίνει «Εγώ», οι επόμενοι «Φίλοι» και το αλλάζεις από τον πίνακα.
+- **Άνοιγμα / Ανανέωση / Διαγραφή** ανά summoner. Το «Ανανέωση» ανοίγει το import για αυτόν.
+- **Αποθήκευση:** όλα μένουν τοπικά στο `localStorage` του browser (~5 MB, φαίνεται πόσο έχει γεμίσει). Το site ζητά από τον browser «μόνιμη αποθήκευση» ώστε να μη σβήνει τα δεδομένα όταν θέλει χώρο. Αν γεμίσει, βγαίνει μήνυμα αντί για σιωπηλή απώλεια.
+- **Backup όλων / Επαναφορά:** ένα αρχείο JSON με όλους τους summoners και τα stats τους, για άλλη συσκευή ή για σιγουριά. Η επαναφορά δέχεται και τα παλιά exports ενός account.
+
+## Σύγκριση summoners
+Η κεντρική σελίδα δείχνει πάντα τον summoner που έχεις επιλέξει στο dropdown. Η **Σύγκριση** (κουμπί στο top bar, στα Summoners ή `C`) βάζει 2 ή περισσότερους summoners δίπλα-δίπλα, για Solo/Duo ή Flex, σε ~50 πεδία, και τονίζει το καλύτερο ανά γραμμή:
+- **Ranked:** rank, games, W/L, WR, LP ανά win/loss, LP ανά game, εκτίμηση MMR vs rank, στόχος, LP/wins/games για τον στόχο.
+- **Απόδοση σεζόν:** KDA, kills/deaths/assists ανά game, CS/min, Gold/min, pentakills.
+- **Πρόσφατη φόρμα:** τελευταία games, WR, streak, LP, KDA, CS/min, kill participation, διάρκεια.
+- **Champion pool:** πλήθος champions, πόσο συγκεντρωμένο είναι το pool, πιο παιγμένος, καλύτερος/χειρότερος (adj WR), LP/game με τον καλύτερο, WR σε champions με <5 games, mastery, καλύτερο rank σε champion.
+- **Ρόλοι** και **sessions** του site.
+- **Κοινοί champions:** όσοι παίζονται από 2+ summoners, με games, WR και KDA του καθενός.
+
+Η επιλογή summoners και queue θυμάται. Αν πατήσεις το όνομα στην κορυφή μιας στήλης, ανοίγει η κεντρική σελίδα εκείνου του summoner.
+
 ## Champion pool (paste της σελίδας Champions)
 Στο leagueofgraphs άνοιξε το tab **Champions** του προφίλ σου, Ctrl+U → Ctrl+A → Ctrl+C και Ctrl+V στη σελίδα (ή στο Import). Το site καταλαβαίνει μόνο του αν είναι η σελίδα προφίλ ή η σελίδα champions, και τα δύο αποθηκεύονται στο ίδιο account.
 
