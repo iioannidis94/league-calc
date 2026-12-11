@@ -9,13 +9,16 @@
 <body>
 <main>
   <h1>LoL Rank Calculator</h1>
-  <a class="navbtn" href="summoner.html">🔎 Υπολογισμός από Summoner link</a>
+  <a class="navbtn" href="summoner.html">🔎 Summoner import (Ctrl+U)</a>
 
   <section class="card">
-    <label>Queue
-      <select id="queue"><option value="solo">Solo/Duo</option><option value="flex">Flex 5v5</option></select>
-    </label>
-    <p><small>Κάθε queue έχει ξεχωριστό rank, στόχο, LP, wins/losses και roster.</small></p>
+    <div class="row">
+      <label style="flex:1">Account <select id="acctSel"></select></label>
+      <label>Queue
+        <select id="queue"><option value="solo">Solo/Duo</option><option value="flex">Flex 5v5</option></select>
+      </label>
+    </div>
+    <p><small>Κάθε account/queue έχει ξεχωριστό rank, στόχο, LP, wins/losses και roster. Το rank/LP και τα W/L που εισάγεις στο <a href="summoner.html">Summoner import</a> μεταφέρονται αυτόματα εδώ για το αντίστοιχο account.</small></p>
   </section>
 
   <section class="card">
@@ -154,6 +157,7 @@
 </main>
 
 <script src="rank.js"></script>
+<script src="accounts.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

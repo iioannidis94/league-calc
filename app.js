@@ -1,16 +1,36 @@
-const KEY = "lolCalcState";
 const $ = id => document.getElementById(id);
-
-let S = { cur: 0, tgt: 0, gain: 20, loss: 18, w: 0, l: 0, dodges: 0, net: 0, shield: 0, sessions: [], landing: 50, history: [], glog: [] };
-try { Object.assign(S, JSON.parse(localStorage.getItem(KEY)) || {}); } catch {}
+const DEFAULT_S = () => ({ cur: 0, tgt: 0, gain: 20, loss: 18, w: 0, l: 0, dodges: 0, net: 0, shield: 0, sessions: [], landing: 50, history: [], glog: [] });
 
 // Κάθε queue (solo/flex) έχει δικά του rank, στόχο, LP, W/L, ιστορικό και roster
 const QUEUES = { solo: "Solo/Duo", flex: "Flex 5v5" };
 const QFIELDS = ["cur", "tgt", "gain", "loss", "w", "l", "dodges", "net", "shield", "sessions", "history", "glog", "start", "rw", "rl", "roster"];
-if (!QUEUES[S.q]) S.q = "solo";
-S.queues = S.queues || {};
+
+// Το ενεργό account του summoner.html (lolSummonerAccounts) ορίζει με ποιο κλειδί αποθηκεύεται το calc state εδώ
+let KEY = calcKey();
+let S = DEFAULT_S();
 function stash() { S.queues[S.q] = Object.fromEntries(QFIELDS.map(k => [k, S[k]])); }
 const save = () => { stash(); localStorage.setItem(KEY, JSON.stringify(S)); };
+
+// Αν το summoner.html βρήκε rank/LP και W/L για το ενεργό account/queue και δεν υπάρχει ακόμα αποθηκευμένο calc state,
+// τα μεταφέρει αυτόματα εδώ (χωρίς να πειράξει state που έχεις ήδη επεξεργαστεί χειροκίνητα).
+function seedFromProfile() {
+  if (DB.active === "manual" || S.queues[S.q]) return;
+  const r = acc().profile?.ranked?.[S.q];
+  if (!r) return;
+  if (r.cur != null) { S.cur = r.cur; S.start = r.cur; S.tgt = Math.min(r.cur + 400, 9 * 400); }
+  if (r.w != null) { S.rw = r.w; S.rl = r.l || 0; }
+}
+
+// Φορτώνει το calc state του ενεργού account για το τρέχον queue (αρχικό load και κάθε αλλαγή account)
+function loadAccountState() {
+  KEY = calcKey();
+  S = DEFAULT_S();
+  try { Object.assign(S, JSON.parse(localStorage.getItem(KEY)) || {}); } catch {}
+  if (!QUEUES[S.q]) S.q = "solo";
+  S.queues = S.queues || {};
+  seedFromProfile();
+}
+loadAccountState();
 
 function fillSelects(prefix) {
   const t = $(prefix + "Tier");
@@ -277,9 +297,20 @@ $("queue").addEventListener("change", e => {
   S.q = e.target.value;
   const d = { cur: 0, tgt: 0, gain: 20, loss: 18, w: 0, l: 0, dodges: 0, net: 0, shield: 0, sessions: [], history: [], glog: [], start: null, rw: 0, rl: 0, roster: null };
   Object.assign(S, d, S.queues[S.q] || {});
+  seedFromProfile();
   S.roster = fixRoster(S.roster);
   render(); renderRoster();
 });
+
+// ---- Account switch (summoner.html): αλλάζει ποιο calc state (lolCalcState[:id]) διαβάζεται/γράφεται ----
+if ($("acctSel")) {
+  fillAccountSelect($("acctSel"), () => {
+    save();
+    loadAccountState();
+    S.roster = fixRoster(S.roster);
+    render(); renderRoster();
+  });
+}
 
 // ---- Streaks / tilt ----
 function renderStreak() {
