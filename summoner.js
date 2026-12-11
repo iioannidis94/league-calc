@@ -143,7 +143,7 @@ $("bm").href = bookmarklet();
 function importHash() {
   if (location.hash.length < 2) return;
   let o;
-  try { o = JSON.parse(decodeURIComponent(location.hash.slice(1))); } catch { return; }
+  try { o = JSON.parse(decodeURIComponent(location.hash.slice(1))); } catch { $("status").innerHTML = "<small style='color:var(--loss)'>Μη έγκυρα δεδομένα από το bookmarklet.</small>"; return; }
   history.replaceState(null, "", location.pathname + location.search);
   const q = o[$("queue").value] ? $("queue").value : Object.keys(o)[0];
   const r = o[q], st = $("status");
@@ -173,3 +173,4 @@ $("load").onclick = load;
 
 render();
 importHash();
+addEventListener("hashchange", importHash);
