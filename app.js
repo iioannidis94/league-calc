@@ -3,7 +3,7 @@ const DEFAULT_S = () => ({ cur: 0, tgt: 0, gain: 20, loss: 18, w: 0, l: 0, dodge
 
 // Κάθε queue (solo/flex) έχει δικά του rank, στόχο, LP, W/L, ιστορικό και roster
 const QUEUE_LABELS = { solo: "Solo/Duo", flex: "Flex 5v5" };
-const QFIELDS = ["cur", "tgt", "gain", "loss", "w", "l", "dodges", "net", "shield", "sessions", "history", "glog", "start", "rw", "rl", "roster", "lpSrc"];
+const QFIELDS = ["cur", "tgt", "gain", "loss", "w", "l", "dodges", "net", "shield", "sessions", "history", "glog", "start", "rw", "rl", "roster", "lpSrc", "lpManual"];
 
 // Το ενεργό account (lolSummonerAccounts) ορίζει με ποιο κλειδί αποθηκεύεται το calc state εδώ
 let KEY = calcKey();
@@ -20,8 +20,9 @@ function onStorageError() {
 }
 
 // LP/Win και LP/Loss από τα πρόσφατα games του import (μόνο για όσες πλευρές βρέθηκαν LP)
+// Αν τα LP έχουν μπει με το χέρι (lpManual), το import δεν τα αλλάζει
 function seedLp(dst, lp) {
-  if (!lp) return;
+  if (!lp || dst.lpManual) return;
   if (lp.gain != null) dst.gain = lp.gain;
   if (lp.loss != null) dst.loss = lp.loss;
   dst.lpSrc = { nw: lp.nw, nl: lp.nl };
@@ -90,8 +91,9 @@ function render() {
   const rg = (S.rw || 0) + (S.rl || 0);
   $("rGames").textContent = rg ? `${rg} (${S.rw}W / ${S.rl}L)` : "-";
   $("rWr").textContent = rg ? Math.round(S.rw / rg * 100) + "%" : "-";
-  $("heroGain").textContent = "+" + S.gain;
-  $("heroLoss").textContent = "−" + S.loss;
+  // Πεδία LP στο hero: δεν τα πειράζουμε όσο γράφεις μέσα τους
+  if (document.activeElement !== $("heroGain")) $("heroGain").value = S.gain;
+  if (document.activeElement !== $("heroLoss")) $("heroLoss").value = S.loss;
   const coef = S.coef || 20, mpw = S.mpw || 25;
   const gap = (S.gain - S.loss) * coef; // MMR - rank, σε LP
   const n = (S.glog || []).filter(g => g.real).slice(-AVG_N).length;
@@ -101,10 +103,15 @@ function render() {
   $("mmrRange").textContent = spread ? `εύρος ${sg(gap - spread)} έως ${sg(gap + spread)} LP` : `≈ ${label(Math.max(0, S.cur + gap))}`;
   $("heroMmr").textContent = sg(gap) + " LP";
   $("heroMmr").className = "val " + (gap > 0 ? "pos" : gap < 0 ? "neg" : "");
-  const src = S.lpSrc;
-  $("avgInfo").textContent = src ? `από το import (${src.nw}W / ${src.nl}L με LP)`
+  // Από πού έρχονται τα LP: import / πραγματικά games / χειροκίνητα / προεπιλογή (τότε προειδοποίηση)
+  const src = S.lpSrc, imp = acc().profile?.lp?.[S.q], info = $("avgInfo");
+  const canReset = S.lpManual && imp && (imp.gain != null || imp.loss != null);
+  info.classList.toggle("warn", !src && !n && !S.lpManual);
+  info.innerHTML = src ? `από το import (${src.nw}W / ${src.nl}L με LP)${!src.nl ? " · <b>loss: γράψε το</b>" : !src.nw ? " · <b>win: γράψε το</b>" : ""}`
+    : S.lpManual ? `χειροκίνητα (δεν αλλάζουν με import)${canReset ? ` · <button class="link" id="lpReset">↺ από import</button>` : ""}`
     : n ? `μέσος όρος ${n} games σου με LP`
-    : acc().profile ? "χωρίς LP στο import · ρύθμισέ τα στο ⚙" : "κάνε import για αυτόματα";
+    : acc().profile ? `${QUEUE_LABELS[S.q]}: δεν βρέθηκαν LP. Γράψε τα παραπάνω` : "γράψε τα ή κάνε import";
+  if ($("lpReset")) $("lpReset").onclick = () => { S.lpManual = false; seedLp(S, imp); render(); };
   $("mmrWins").textContent = gap >= 0 ? "Ήδη ίσο/πάνω" : mpw > S.gain ? Math.ceil(-gap / (mpw - S.gain)) : "∞";
 
   if (S.start == null) S.start = S.cur;
@@ -218,12 +225,22 @@ function onManualChange() {
   S.cur = readInputs("cur");
   S.tgt = readInputs("tgt");
   const g = Math.max(1, +$("gain").value || 1), l = Math.max(1, +$("lossLp").value || 1);
-  if (g !== S.gain || l !== S.loss) S.lpSrc = null; // χειροκίνητη αλλαγή: δεν είναι πια από το import
+  if (g !== S.gain || l !== S.loss) { S.lpSrc = null; S.lpManual = true; } // χειροκίνητη αλλαγή: κλειδώνει απέναντι στο import
   S.gain = g;
   S.loss = l;
   S.start = S.cur;
   render();
 }
+// LP ανά win / loss κατευθείαν από το hero (ανά queue, κλειδώνουν απέναντι στο import)
+["heroGain", "heroLoss"].forEach(id => $(id).addEventListener("change", () => {
+  const v = Math.max(1, Math.round(+$(id).value) || 0);
+  if (!v) { render(); return; }
+  if (id === "heroGain") S.gain = v; else S.loss = v;
+  S.lpSrc = null; S.lpManual = true;
+  render();
+}));
+["heroGain", "heroLoss"].forEach(id => $(id).addEventListener("keydown", e => { if (e.key === "Enter") e.target.blur(); }));
+
 $("shield").addEventListener("change", () => { S.shield = Math.max(0, Math.floor(+$("shield").value) || 0); render(); });
 $("landing").addEventListener("change", () => { S.landing = Math.min(99, Math.max(0, Math.floor(+$("landing").value) || 0)); render(); });
 ["curTier", "curDiv", "curLp", "tgtTier", "tgtDiv", "tgtLp", "gain", "lossLp"].forEach(id => $(id).addEventListener("change", onManualChange));
@@ -400,7 +417,7 @@ function setQueue(q) {
   stash();
   S.q = q;
   markQueue();
-  const d = { cur: 0, tgt: 0, gain: 20, loss: 18, w: 0, l: 0, dodges: 0, net: 0, shield: 0, sessions: [], history: [], glog: [], start: null, rw: 0, rl: 0, roster: null, lpSrc: null };
+  const d = { cur: 0, tgt: 0, gain: 20, loss: 18, w: 0, l: 0, dodges: 0, net: 0, shield: 0, sessions: [], history: [], glog: [], start: null, rw: 0, rl: 0, roster: null, lpSrc: null, lpManual: false };
   Object.assign(S, d, S.queues[S.q] || {});
   seedFromProfile();
   S.roster = fixRoster(S.roster);
@@ -451,7 +468,7 @@ $("delAcct").onclick = () => deleteAccount(DB.active);
 
 // ---- Import από leagueofgraphs (Ctrl+U): ενημερώνει rank/LP + W/L και στα δύο queues, μαζί με την ανάλυση ----
 function applyProfileToQueues(p) {
-  const defaults = () => ({ cur: 0, tgt: 0, gain: 20, loss: 18, w: 0, l: 0, dodges: 0, net: 0, shield: 0, sessions: [], history: [], glog: [], start: null, rw: 0, rl: 0, roster: null, lpSrc: null });
+  const defaults = () => ({ cur: 0, tgt: 0, gain: 20, loss: 18, w: 0, l: 0, dodges: 0, net: 0, shield: 0, sessions: [], history: [], glog: [], start: null, rw: 0, rl: 0, roster: null, lpSrc: null, lpManual: false });
   const seed = (dst, r) => {
     if (!r) return;
     if (r.cur != null) { dst.cur = r.cur; dst.start = r.cur; dst.tgt = Math.min(r.cur + 400, 9 * 400); }

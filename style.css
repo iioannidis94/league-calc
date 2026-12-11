@@ -60,6 +60,14 @@ main { padding: 20px 24px 40px; max-width: 1920px; margin: 0 auto; display: grid
 .kpi .val.xl { font-size: 2.6rem; color: var(--acc); }
 .kpi .arrow { color: var(--dim); font-weight: 400; }
 .kpi.rank .val { white-space: normal; }
+.lp-edit { display: flex; align-items: baseline; gap: 6px; }
+.lp-edit label { flex-direction: row; align-items: baseline; gap: 0; font-size: inherit; font-weight: 600; }
+.lp-edit label.pos { color: var(--win); } .lp-edit label.neg { color: var(--loss); }
+.lp-edit input { width: 2.6ch; padding: 0 2px; border: 0; border-bottom: 1px dashed var(--line2); border-radius: 0; background: transparent; color: inherit; font: inherit; -moz-appearance: textfield; }
+.lp-edit input::-webkit-outer-spin-button, .lp-edit input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.lp-edit input:hover, .lp-edit input:focus { border-bottom-color: currentColor; outline: none; }
+#avgInfo.warn { color: var(--acc); }
+#avgInfo .link { font-size: inherit; }
 .bar { height: 6px; background: var(--bg); border-radius: 3px; overflow: hidden; margin: 8px 0 4px; }
 .bar div { height: 100%; width: 0; background: var(--acc); transition: width .3s; }
 
