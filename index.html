@@ -141,6 +141,28 @@
     <div id="roster"></div>
     <p><small>Λίστα και εικόνες από το Data Dragon της Riot, ή τοπικά από τον φάκελο <code>champions/</code> (βλ. README).</small></p>
   </details>
+  <details class="card lab" id="dLab">
+    <summary>Test lab: fetch από leagueofgraphs / mobalytics <span class="badge">πειραματικό</span></summary>
+    <p><small>Γράψε Όνομα#TAG ή επικόλλησε link. Κάθε δοκιμή δείχνει αν ήρθε η σελίδα, μέσω ποιου δρόμου, και τι data βρέθηκε. Δεν αλλάζει τίποτα στο κεντρικό site εκτός αν πατήσεις «Εφαρμογή».</small></p>
+    <div class="row">
+      <label style="flex:2 1 240px">Summoner ή link <input id="labQ" type="text" placeholder="BronziesHD#MiDiF"></label>
+      <label>Region <select id="labRegion">
+        <option>eune</option><option>euw</option><option>na</option><option>kr</option><option>br</option><option>lan</option><option>las</option><option>oce</option><option>tr</option><option>ru</option><option>jp</option><option>me</option><option>sg</option><option>tw</option><option>vn</option>
+      </select></label>
+      <label style="flex:1 1 220px">Τρόπος <select id="labProxy">
+        <option value="direct">Απευθείας (χωρίς proxy)</option>
+        <option value="allorigins">allorigins.win (δημόσιο)</option>
+        <option value="corsproxy">corsproxy.io (δημόσιο)</option>
+        <option value="custom">Δικός μου proxy</option>
+        <option value="all">Όλοι με τη σειρά</option>
+      </select></label>
+      <button class="win" id="labGo">Δοκιμή</button>
+    </div>
+    <div class="row" id="labCustomWrap" hidden>
+      <label style="flex:1">URL δικού μου proxy (οδηγίες στο proxy/worker.js) <input id="labCustom" type="url" placeholder="https://lol-proxy.ONOMA.workers.dev"></label>
+    </div>
+    <div id="labOut"></div>
+  </details>
 </main>
 
 <div id="toast" class="toast" role="status" hidden></div>
@@ -201,5 +223,6 @@
 <script src="parser.js"></script>
 <script src="accounts.js"></script>
 <script src="app.js"></script>
+<script src="lab.js"></script>
 </body>
 </html>

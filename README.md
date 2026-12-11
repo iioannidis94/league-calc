@@ -46,6 +46,16 @@ node scripts/fetch-champions.mjs
 
 Απόδοση: χωρίς frameworks/βιβλιοθήκες, το Monte Carlo τρέχει εκτός του click και μόνο όταν αλλάξουν οι παράμετροι, τα γραφήματα του ιστορικού ζωγραφίζονται μόνο όταν είναι ανοιχτά, οι εικόνες champions φορτώνουν lazy.
 
+## Test lab (πειραματικό): fetch με όνομα#tag
+Στο κάτω μέρος της σελίδας. Γράφεις `Όνομα#TAG` (ή link από leagueofgraphs / mobalytics) και δοκιμάζει να κατεβάσει το προφίλ:
+- **Απευθείας:** συνήθως αποτυγχάνει, γιατί ο browser μπλοκάρει requests σε άλλα sites (CORS).
+- **Δημόσιοι proxies** (allorigins, corsproxy): δωρεάν αλλά αναξιόπιστοι, συχνά πέφτουν σε Cloudflare.
+- **Δικός σου proxy:** το `proxy/worker.js` είναι έτοιμο Cloudflare Worker (δωρεάν) που επιτρέπει μόνο leagueofgraphs / mobalytics και μόνο από το site σου. Οδηγίες στην αρχή του αρχείου.
+
+Για leagueofgraphs τρέχει τον ίδιο parser με το paste και δείχνει τι βρήκε, με κουμπί «Εφαρμογή στο κεντρικό site». Για mobalytics ψάχνει JSON μέσα στη σελίδα (π.χ. `__NEXT_DATA__`) και δείχνει πόσα πεδία υπάρχουν (kills, cs, gold, damage, vision, items…) και τη δομή τους. Το «Κατέβασμα HTML» δίνει το αρχείο για να γραφτεί parser.
+
+Αν το fetch δουλέψει σταθερά, το επόμενο βήμα είναι πεδίο Όνομα#TAG στο top bar αντί για paste. Για πλήρη data ανά game (timeline, items, gold), η σταθερή λύση είναι το επίσημο Riot API μέσα από τον ίδιο proxy, με το key κρυμμένο εκεί.
+
 ## Τι μένει
 ### Γρήγορα stats
 - Χρόνος για τον στόχο: games × μέση διάρκεια game (από το import) → «~6 ώρες για Diamond».
