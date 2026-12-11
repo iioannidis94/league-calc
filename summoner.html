@@ -23,6 +23,11 @@
       <button class="win" id="load">Φόρτωση</button>
     </div>
     <p id="status"><small>Τα στοιχεία διαβάζονται μέσω δημόσιου CORS proxy. Αν η ανάγνωση αποτύχει, συμπλήρωσε τα πεδία χειροκίνητα παρακάτω.</small></p>
+    <details style="margin-top:10px">
+      <summary>Επικόλληση source (αν αποτύχει το link)</summary>
+      <textarea id="html" rows="4" style="width:100%" placeholder="Ctrl+U στη σελίδα leagueofgraphs, αντιγραφή όλων, επικόλληση εδώ"></textarea>
+      <button class="ghost" id="parseHtml">Ανάγνωση</button>
+    </details>
   </section>
 
   <section class="card">
@@ -73,6 +78,7 @@
     </table>
   </section>
 </main>
+<script src="rank.js"></script>
 <script src="summoner.js"></script>
 </body>
 </html>

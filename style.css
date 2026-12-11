@@ -40,3 +40,8 @@ small { color:var(--mut); }
 .navbtn.back { background:#2b3550; color:var(--fg); }
 .urlrow input { flex:1; min-width:220px; }
 #status { margin:8px 0 0; }
+
+@media (max-width:600px) {
+  .row button { flex:1 1 40%; padding:16px; font-size:1.15rem; }
+  .pick .btns button { padding:8px 10px; }
+}
