@@ -9,13 +9,24 @@
 <body>
 <main>
   <h1>LoL Rank Calculator</h1>
-  <a class="navbtn" href="summoner.html">🔎 Υπολογισμός από Summoner link</a>
 
   <section class="card">
-    <label>Queue
-      <select id="queue"><option value="solo">Solo/Duo</option><option value="flex">Flex 5v5</option></select>
-    </label>
-    <p><small>Κάθε queue έχει ξεχωριστό rank, στόχο, LP, wins/losses και roster.</small></p>
+    <h2>Import από leagueofgraphs (Ctrl+U)</h2>
+    <p id="importStatus"><small>Άνοιξε το προφίλ σου στο leagueofgraphs, πάτα Ctrl+U, αντίγραψε όλο το source (Ctrl+A → Ctrl+C) και επικόλλησέ το εδώ. Ενημερώνει αυτόματα το rank/LP και τα W/L και στα δύο queues (Solo/Duo και Flex) παρακάτω, καθώς και την ανάλυση champions/lanes. Μπορείς πάντα να τα αλλάξεις και χειροκίνητα στα πεδία πιο κάτω.</small></p>
+    <textarea id="pasteHtml" rows="4" style="width:100%" placeholder="Επικόλληση source (Ctrl+U → Ctrl+A → Ctrl+C)"></textarea>
+    <button class="win" id="parseHtml">Ανάγνωση</button>
+    <div class="row" style="margin-top:14px">
+      <label style="flex:1">Account <select id="acctSel"></select></label>
+      <label>Queue
+        <select id="queue"><option value="solo">Solo/Duo</option><option value="flex">Flex 5v5</option></select>
+      </label>
+      <button class="loss" id="delAcct">Διαγραφή account</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Ανάλυση (champions & lanes)</h2>
+    <div id="analysis"><p><small>Επικόλλησε το source ενός προφίλ παραπάνω για να δεις καλύτερα/χειρότερα picks, lanes ανά games/winrate και πρόσφατα games.</small></p></div>
   </section>
 
   <section class="card">
@@ -154,6 +165,8 @@
 </main>
 
 <script src="rank.js"></script>
+<script src="parser.js"></script>
+<script src="accounts.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -1,0 +1,6 @@
+{
+  "name": "league-calc",
+  "private": true,
+  "scripts": { "test": "node --test tests/" },
+  "devDependencies": { "jsdom": "^26.0.0" }
+}
