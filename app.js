@@ -3,7 +3,7 @@ const DEFAULT_S = () => ({ cur: 0, tgt: 0, gain: 20, loss: 18, w: 0, l: 0, dodge
 
 // Κάθε queue (solo/flex) έχει δικά του rank, στόχο, LP, W/L, ιστορικό και roster
 const QUEUE_LABELS = { solo: "Solo/Duo", flex: "Flex 5v5" };
-const QFIELDS = ["cur", "tgt", "gain", "loss", "w", "l", "dodges", "net", "shield", "sessions", "history", "glog", "start", "rw", "rl", "roster", "lpSrc", "lpManual"];
+const QFIELDS = ["cur", "tgt", "gain", "loss", "w", "l", "dodges", "net", "shield", "sessions", "history", "glog", "start", "rw", "rl", "roster", "lpSrc", "lpMan", "lpLock"];
 
 // Το ενεργό account (lolSummonerAccounts) ορίζει με ποιο κλειδί αποθηκεύεται το calc state εδώ
 let KEY = calcKey();
@@ -20,12 +20,21 @@ function onStorageError() {
 }
 
 // LP/Win και LP/Loss από τα πρόσφατα games του import (μόνο για όσες πλευρές βρέθηκαν LP)
-// Αν τα LP έχουν μπει με το χέρι (lpManual), το import δεν τα αλλάζει
+// LP ανά win/loss από το import, ανά πλευρά:
+//  - όποια πλευρά βρέθηκε στο import ενημερώνεται (και παύει να είναι «χειροκίνητη»)
+//  - όποια δεν βρέθηκε κρατά την τιμή που έχεις (χειροκίνητη ή προεπιλογή)
+//  - με κλείδωμα (lpLock) το import δεν αλλάζει τίποτα
 function seedLp(dst, lp) {
-  if (!lp || dst.lpManual) return;
-  if (lp.gain != null) dst.gain = lp.gain;
-  if (lp.loss != null) dst.loss = lp.loss;
+  if (!lp || dst.lpLock) return;
+  const man = { w: false, l: false, ...(dst.lpMan || {}) };
+  if (lp.gain != null) { dst.gain = lp.gain; man.w = false; }
+  if (lp.loss != null) { dst.loss = lp.loss; man.l = false; }
+  dst.lpMan = man;
   dst.lpSrc = { nw: lp.nw, nl: lp.nl };
+}
+// Παλιά αποθηκευμένα states (#26): lpManual σήμαινε «κλειδωμένο». Τώρα γίνεται «χειροκίνητο» χωρίς κλείδωμα
+function migrateLp(x) {
+  if (x && x.lpManual) { x.lpMan = { w: true, l: true }; delete x.lpManual; }
 }
 
 // Αν το import (Ctrl+U paste εδώ) βρήκε rank/LP και W/L για το ενεργό account/queue και δεν υπάρχει ακόμα αποθηκευμένο calc state,
@@ -46,6 +55,7 @@ function loadAccountState() {
   try { Object.assign(S, JSON.parse(localStorage.getItem(KEY)) || {}); } catch {}
   if (!QUEUE_LABELS[S.q]) S.q = "solo";
   S.queues = S.queues || {};
+  migrateLp(S); Object.values(S.queues).forEach(migrateLp);
   seedFromProfile();
 }
 loadAccountState();
@@ -105,13 +115,19 @@ function render() {
   $("heroMmr").className = "val " + (gap > 0 ? "pos" : gap < 0 ? "neg" : "");
   // Από πού έρχονται τα LP: import / πραγματικά games / χειροκίνητα / προεπιλογή (τότε προειδοποίηση)
   const src = S.lpSrc, imp = acc().profile?.lp?.[S.q], info = $("avgInfo");
-  const canReset = S.lpManual && imp && (imp.gain != null || imp.loss != null);
-  info.classList.toggle("warn", !src && !n && !S.lpManual);
-  info.innerHTML = src ? `από το import (${src.nw}W / ${src.nl}L με LP)${!src.nl ? " · <b>loss: γράψε το</b>" : !src.nw ? " · <b>win: γράψε το</b>" : ""}`
-    : S.lpManual ? `χειροκίνητα (δεν αλλάζουν με import)${canReset ? ` · <button class="link" id="lpReset">↺ από import</button>` : ""}`
-    : n ? `μέσος όρος ${n} games σου με LP`
-    : acc().profile ? `${QUEUE_LABELS[S.q]}: δεν βρέθηκαν LP. Γράψε τα παραπάνω` : "γράψε τα ή κάνε import";
-  if ($("lpReset")) $("lpReset").onclick = () => { S.lpManual = false; seedLp(S, imp); render(); };
+  // Πηγή ανά πλευρά: import (πλήθος games) / χειροκίνητο / τα games σου / προεπιλογή
+  const man = S.lpMan || {};
+  const side = (k, cnt) => man[k] ? "χειροκίνητο" : src && cnt ? `import (${cnt})` : n ? "τα games σου" : null;
+  const sw = side("w", src?.nw), sl = side("l", src?.nl);
+  const canReset = !S.lpLock && ((man.w && imp?.gain != null) || (man.l && imp?.loss != null));
+  info.classList.toggle("warn", !S.lpLock && (!sw || !sl));
+  const miss = !sw && !sl ? `${QUEUE_LABELS[S.q]}: δεν βρέθηκαν LP, γράψε τα` : !sw ? "win: <b>γράψε το</b>" : !sl ? "loss: <b>γράψε το</b>" : "";
+  info.innerHTML = (S.lpLock ? "κλειδωμένα (το import δεν τα αλλάζει)"
+    : [sw && sl && sw === sl ? sw : [sw && `win: ${sw}`, sl && `loss: ${sl}`].filter(Boolean).join(" · "), miss].filter(Boolean).join(" · "))
+    + ` · <button class="link" id="lpLock" title="${S.lpLock ? "Τα επόμενα imports θα ενημερώνουν ξανά τα LP" : "Κράτα αυτά τα LP. Τα imports δεν θα τα αλλάζουν"}">${S.lpLock ? "ξεκλείδωμα" : "κλείδωμα"}</button>`
+    + (canReset ? ` · <button class="link" id="lpReset">↺ από import</button>` : "");
+  $("lpLock").onclick = () => { S.lpLock = !S.lpLock; if (!S.lpLock) seedLp(S, imp); render(); };
+  if ($("lpReset")) $("lpReset").onclick = () => { S.lpMan = { w: false, l: false }; seedLp(S, imp); render(); };
   $("mmrWins").textContent = gap >= 0 ? "Ήδη ίσο/πάνω" : mpw > S.gain ? Math.ceil(-gap / (mpw - S.gain)) : "∞";
 
   if (S.start == null) S.start = S.cur;
@@ -225,18 +241,21 @@ function onManualChange() {
   S.cur = readInputs("cur");
   S.tgt = readInputs("tgt");
   const g = Math.max(1, +$("gain").value || 1), l = Math.max(1, +$("lossLp").value || 1);
-  if (g !== S.gain || l !== S.loss) { S.lpSrc = null; S.lpManual = true; } // χειροκίνητη αλλαγή: κλειδώνει απέναντι στο import
+  // Χειροκίνητη αλλαγή: μετράει μέχρι το επόμενο import που φέρνει τιμή για αυτή την πλευρά (εκτός αν κλειδώσεις)
+  S.lpMan = { w: false, l: false, ...(S.lpMan || {}) };
+  if (g !== S.gain) S.lpMan.w = true;
+  if (l !== S.loss) S.lpMan.l = true;
   S.gain = g;
   S.loss = l;
   S.start = S.cur;
   render();
 }
-// LP ανά win / loss κατευθείαν από το hero (ανά queue, κλειδώνουν απέναντι στο import)
+// LP ανά win / loss κατευθείαν από το hero (ανά queue). Το επόμενο import τα ενημερώνει όπου βρει data, εκτός αν κλειδώσεις
 ["heroGain", "heroLoss"].forEach(id => $(id).addEventListener("change", () => {
   const v = Math.max(1, Math.round(+$(id).value) || 0);
   if (!v) { render(); return; }
-  if (id === "heroGain") S.gain = v; else S.loss = v;
-  S.lpSrc = null; S.lpManual = true;
+  S.lpMan = { w: false, l: false, ...(S.lpMan || {}) };
+  if (id === "heroGain") { S.gain = v; S.lpMan.w = true; } else { S.loss = v; S.lpMan.l = true; }
   render();
 }));
 ["heroGain", "heroLoss"].forEach(id => $(id).addEventListener("keydown", e => { if (e.key === "Enter") e.target.blur(); }));
@@ -417,7 +436,7 @@ function setQueue(q) {
   stash();
   S.q = q;
   markQueue();
-  const d = { cur: 0, tgt: 0, gain: 20, loss: 18, w: 0, l: 0, dodges: 0, net: 0, shield: 0, sessions: [], history: [], glog: [], start: null, rw: 0, rl: 0, roster: null, lpSrc: null, lpManual: false };
+  const d = { cur: 0, tgt: 0, gain: 20, loss: 18, w: 0, l: 0, dodges: 0, net: 0, shield: 0, sessions: [], history: [], glog: [], start: null, rw: 0, rl: 0, roster: null, lpSrc: null, lpMan: null, lpLock: false };
   Object.assign(S, d, S.queues[S.q] || {});
   seedFromProfile();
   S.roster = fixRoster(S.roster);
@@ -468,7 +487,7 @@ $("delAcct").onclick = () => deleteAccount(DB.active);
 
 // ---- Import από leagueofgraphs (Ctrl+U): ενημερώνει rank/LP + W/L και στα δύο queues, μαζί με την ανάλυση ----
 function applyProfileToQueues(p) {
-  const defaults = () => ({ cur: 0, tgt: 0, gain: 20, loss: 18, w: 0, l: 0, dodges: 0, net: 0, shield: 0, sessions: [], history: [], glog: [], start: null, rw: 0, rl: 0, roster: null, lpSrc: null, lpManual: false });
+  const defaults = () => ({ cur: 0, tgt: 0, gain: 20, loss: 18, w: 0, l: 0, dodges: 0, net: 0, shield: 0, sessions: [], history: [], glog: [], start: null, rw: 0, rl: 0, roster: null, lpSrc: null, lpMan: null, lpLock: false });
   const seed = (dst, r) => {
     if (!r) return;
     if (r.cur != null) { dst.cur = r.cur; dst.start = r.cur; dst.tgt = Math.min(r.cur + 400, 9 * 400); }
