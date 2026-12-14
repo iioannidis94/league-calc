@@ -1,140 +1,199 @@
 # LoL Rank Calculator
 
-Στατικό site (HTML/CSS/JS, χωρίς backend). Όλα τα δεδομένα μπαίνουν χειροκίνητα και αποθηκεύονται στο `localStorage`.
+Ο βοηθός για τα γρήγορα stats με μια ματιά: πόσα wins θέλεις για τον στόχο, ποιον champion να παίξεις, πότε και με ποιους κερδίζεις, και πώς πας στον χρόνο. Είναι στατικό site (HTML/CSS/JS, χωρίς backend και χωρίς frameworks). Τα δεδομένα έρχονται με **paste του source** από το leagueofgraphs και μένουν μόνο στον browser σου.
 
-## Τι κάνει σήμερα
-- Τωρινό rank → στόχος, LP που απομένουν.
-- Wins/losses που χρειάζονται ανά winrate, με βάση τα LP ανά win/loss που βάζεις.
-- Κουμπιά +Win / +Loss / Undo με progress bar.
-- Wins/losses σεζόν, winrate και πρόχειρη εκτίμηση MMR.
-- Dodge (−5 LP), LP του session (πράσινο/κόκκινο) και Reset session που κρατάει τα LP.
-- Demotion shield: μετά από promotion σε tier (~10 games, 3 στο Master) δεν πέφτεις tier στο 0 LP. Μέσα στο tier οι ήττες στο 0 LP ρίχνουν division αμέσως (τα LP μεταφέρονται). Μετά το shield, η πτώση tier προσγειώνει στο I του κάτω tier με ρυθμιζόμενα LP (25/50/75). Δεν υπάρχουν promo series.
-- Επιλογή queue (Solo/Duo ή Flex): κάθε queue έχει ξεχωριστό rank, στόχο, LP, W/L, ιστορικό και roster.
+## Γρήγορη εκκίνηση
+1. Άνοιξε το προφίλ σου στο [leagueofgraphs](https://www.leagueofgraphs.com), πάτα **Ctrl+U**, μετά **Ctrl+A → Ctrl+C**.
+2. Στο site πάτα **Ctrl+V οπουδήποτε** (ή «Import»). Γεμίζουν rank, LP, W/L, LP ανά game, champions, τελευταία games και duo, και για τα δύο queues.
+3. (Προαιρετικά) Κάνε το ίδιο με το tab **Champions** του προφίλ, για το champion pool.
+4. Βάλε στόχο (κλικ στον στόχο στο hero) και έχεις τα wins που χρειάζεσαι.
 
-## Roster champions
-Έως 3 picks ανά lane (Top/Jungle/Mid/ADC/Support), με εικόνα και W/L + winrate ανά champion (+1 Win / +1 Loss / Undo). Για παλιά games βάζεις συνολικά Games και Winrate % και τα wins/losses υπολογίζονται μόνα τους (δεν αλλάζουν το rank, και το Undo ξεκινά από την αρχή μετά από χειροκίνητη αλλαγή).
-Το checkbox «ενημερώνει και το rank» περνάει το win/loss και στον υπολογιστή (το Undo του champion δεν αναιρεί το rank).
+Κάθε επόμενο paste ενημερώνει τα νούμερα, προσθέτει τα νέα games στο ιστορικό (χωρίς διπλά) και κρατά στιγμιότυπο για την πρόοδο.
 
-Η λίστα και οι εικόνες φορτώνουν αυτόματα από το Data Dragon της Riot (δεν θέλει key), οπότε χρειάζεται internet. Αν θες να τα έχεις τοπικά στο repo, κατέβασέ τα μία φορά (έχουν προτεραιότητα όταν υπάρχουν):
+## Τι βλέπεις στη σελίδα
+| Περιοχή | Τι δείχνει |
+|---|---|
+| **Top bar** | Summoner (ανά ομάδα), Summoners, Σύγκριση, Solo/Duo ↔ Flex, Import, ⚙ Ρυθμίσεις |
+| **Hero** | Rank → στόχος · **wins για τον στόχο** (WR σεζόν / πρόσφατα / 50% / 55% / δικό σου) · ώρες και «≥X wins στα επόμενα 20» · LP ανά win/loss (επεξεργάσιμα) · πιθανότητα σε N games · MMR vs rank |
+| **Coach** | Παίξε / απόφυγε, WR στα blind picks, φόρμα, «σταμάτα» μετά από losses |
+| **Grid** | Session (+Win/+Loss, sparkline, streak) · Champions & lanes · Τελευταία games |
+| **Champion pool** | Score για climb ανά champion, συμπεράσματα, games/wins για τον στόχο |
+| **Συνήθειες & duo** | WR ανά μέρα, ώρα, game της ημέρας, μετά από losses · με ποιους παίζεις |
+| **Πρόοδος** | Γράφημα rank στον χρόνο, αλλαγές ανά paste, πορεία champions |
+| **Κλειστά** | Προσομοίωση, wins ανά winrate (με πιθανότητα), ιστορικό sessions, σεζόν & MMR, roster |
 
+Όλα τα νούμερα είναι ανά summoner και ανά queue, και ξαναϋπολογίζονται αμέσως όταν αλλάζεις στόχο, LP ή rank.
+
+## Import από leagueofgraphs
+Μόνο paste: ο browser δεν επιτρέπει σε ένα στατικό site να κατεβάσει μόνο του τη σελίδα (CORS / Cloudflare). Το site καταλαβαίνει μόνο του ποια σελίδα του έδωσες:
+
+- **Σελίδα προφίλ** (`parseProfile`): rank/LP και W/L ανά queue · games/WR/KDA ανά queue · champions και ρόλοι · τα τελευταία games με **μοναδικό id και ώρα**, αποτέλεσμα, KDA, CS, KP, LP · μέσο CS/min · **«Recently played with»** ανά queue (games και WR μαζί).
+- **Σελίδα Champions** (`parseChampions`): ανά queue και champion games, WR, μέσο K/D/A, CS/min, Gold/min, pentakills, rank στον champion (παγκόσμιο και region) και mastery.
+
+Οι selectors είναι τεκμηριωμένοι στην αρχή του `parser.js`.
+
+## Λειτουργίες
+
+### Στόχος, LP και πιθανότητες
+- **Wins για τον στόχο** με επιλογή WR: σεζόν, πρόσφατα (τελευταία 20), 50%, 55% ή «άλλο» (δικό σου, π.χ. 53%, για «τι αν»). Δείχνει και ώρες παιχνιδιού (από τη μέση διάρκεια game) και «≥X wins στα επόμενα 20».
+- **LP ανά win / loss: import και με το χέρι.** Τα +X / −Y στο hero είναι πεδία, χωριστά ανά queue.
+  - Το import ενημερώνει όποια πλευρά βρει.
+  - Η χειροκίνητη τιμή μετράει μέχρι το επόμενο import που φέρνει τιμή για εκείνη την πλευρά.
+  - Φαίνεται η πηγή ανά πλευρά, και «γράψε το» όπου λείπει.
+  - Προαιρετικό **κλείδωμα** και **↺ από import**.
+- **Τάση LP:** σύγκριση νεότερων με παλαιότερα games.
+- **Κανόνες rank:** demotion shield (~10 games μετά από promotion, 3 στο Master) και πτώση division στο 0 LP με μεταφορά LP. Μετά το shield, πτώση tier στο I με ρυθμιζόμενα LP (25/50/75). Χωρίς promo series.
+- **Πιθανότητα** να πιάσεις τον στόχο σε N games (Monte Carlo με shields και πτώσεις), στο hero και ανά winrate στον πίνακα «Wins ανά winrate».
+- **Προσομοίωση:** «κερδίζω X από τα επόμενα Y» και games/μέρα για στόχο με ημερομηνία.
+- **Master / Grandmaster / Challenger:** όρια σε LP στις Ρυθμίσεις, γιατί αλλάζουν ανά region και καθημερινά. Χωρίς όρια όλα είναι «Master+».
+- **MMR (εκτίμηση):** από τη διαφορά LP/win − LP/loss, με εύρος και wins ώσπου MMR = rank.
+
+### Session και roster
+- +Win / +Loss / Undo / Dodge (−5), LP του session, sparkline, streak (από το ιστορικό games όταν το session είναι άδειο) και tilt warning.
+- Το Reset session αποθηκεύει το session (W/L, dodges, LP, rank) με γράφημα LP ανά session.
+- **Roster:** έως 3 picks ανά lane με εικόνα και W/L, και προαιρετικά ενημερώνει και το rank. Οι εικόνες έρχονται από το Data Dragon της Riot ή τοπικά από το `champions/` (`node scripts/fetch-champions.mjs`).
+
+### Champions: score για climb
+Ο «καλύτερος για climb» δεν βγαίνει από το σκέτο WR. Βγαίνει από το **score = σίγουρο WR + δυναμικό soloQ + KDA**:
+- **Σίγουρο WR:** το WR «τραβιέται» προς τον μέσο όρο σου όταν τα games είναι λίγα (βάρος 15 games) και παίρνουμε το κάτω όριο (≈84%). Έτσι 70% σε 17 games < 56% σε 400. Ρύθμιση «Σιγουριά».
+- **Δυναμικό soloQ** (`traits.js`): αρχέτυπο ανά champion (~170) με βαθμό 1-5:
+
+  | Βαθμός | Αρχέτυπα |
+  |---|---|
+  | 4.5 | Splitpush |
+  | 4 | Hypercarry / Assassin / AoE teamfight / Skirmisher |
+  | 3.5 | Juggernaut / Mage / Catch |
+  | 3 | Marksman / Engage / Poke |
+  | 2.5 | Enchanter |
+  | 2 | Warden |
+
+  - Κάθε βαθμός πάνω/κάτω από το 3 μετράει ±1% WR.
+  - Η επίδραση αλλάζει με το elo: ×1.25 έως Gold, ×1 Plat–Emerald, ×0.8 Diamond, ×0.6 Master+.
+  - Είναι **εκτίμηση**, γι' αυτό υπάρχει ρυθμιζόμενο βάρος (0 = μόνο stats) και το αρχέτυπο οποιουδήποτε champion αλλάζει από τον πίνακα.
+- **KDA ανά champion:** σύγκριση με τον μέσο όρο σου **στον ίδιο ρόλο** (carries με carries, supports με supports).
+  - Στον πίνακα: +K / +A / +D (λίγα deaths) και −K / −A / −D.
+  - Επίδραση έως ±2% στο score, που μεγαλώνει με τα games. Ρυθμιζόμενο βάρος.
+- **Για στόχο:** games · wins αν παίζεις μόνο αυτόν τον champion ή αυτό το lane, με το ίδιο score.
+- **Συμπεράσματα:**
+  - καλύτεροι για climb, και ποιοι σε κρατάνε πίσω (με τα LP που κόστισαν)
+  - WR στα blind picks (<5 games)
+  - πόσο συγκεντρωμένο είναι το pool
+  - καλύτερο/χειρότερο KDA για τον ρόλο
+  - champions με υψηλό WR σε λίγα games
+  - ποιοι αξίζουν περισσότερα games
+
+### Συνήθειες & duo
+Από το **μόνιμο ιστορικό games**: κάθε paste προσθέτει τα νέα games με βάση το id τους, οπότε τα ίδια games δεν μετράνε δύο φορές. Το ιστορικό κρατά έως 1500 games ανά summoner.
+- **WR ανά μέρα** (Δευ–Κυρ) και **ανά ώρα** (νύχτα / πρωί / απόγευμα / βράδυ).
+- **WR ανά game της ημέρας** (1ο, 2ο, 3ο, 4ο+ μέσα στο session) και **μετά από** win / 1 loss / 2+ losses (tilt).
+- Συμπεράσματα, π.χ. «Μετά από 2+ losses: 30%. Σταμάτα μετά το 2ο loss». Το ίδιο εμφανίζεται και στο coach όταν είσαι σε 2 losses στη σειρά.
+- **Duo:** από το «Recently played with» της σεζόν: games και WR μαζί με κάθε φίλο, και η διαφορά από το WR σου.
+
+Όσο περισσότερα paste κάνεις σε διαφορετικές μέρες, τόσο πιο αξιόπιστα γίνονται τα νούμερα (μια κατηγορία δείχνει WR από 5 games και πάνω).
+
+### Πρόοδος
+- Στιγμιότυπο ανά paste (rank, W/L, champions με K/D/A).
+- Γράφημα rank στον χρόνο με τον στόχο, και αλλαγές ανά paste.
+- Diff στο μήνυμα του import, π.χ. «Από χθες: 4W 1L, +54 LP · Lissandra 3-1».
+- **Πορεία champions:** games, W-L και WR στο διάστημα, WR σεζόν και K/D/A «τότε → τώρα».
+
+### Summoners και σύγκριση
+- Κάθε paste δημιουργεί ή ενημερώνει έναν summoner (όνομα#tag + region) με **δικά του** δεδομένα: προφίλ, pool, στόχο, LP, sessions, ιστορικό. Τα δεδομένα είναι ξεχωριστά ανά queue.
+- **Summoners** (`A`): πίνακας όλων με rank, WR, LP/game, wins για τον στόχο τους, top champion, KDA/CS. Ομάδες Εγώ / Smurf / Φίλοι. Άνοιγμα / Ανανέωση / Διαγραφή.
+- **Σύγκριση** (`C`): 2+ summoners δίπλα-δίπλα σε ~50 πεδία, με το καλύτερο ανά γραμμή τονισμένο:
+  - ranked
+  - απόδοση σεζόν
+  - πρόσφατη φόρμα
+  - champion pool
+  - ρόλοι
+  - sessions
+  - κοινοί champions
+
+## Δεδομένα και αποθήκευση
+- Όλα μένουν **τοπικά** στο `localStorage` του browser (~5 MB). Πόσο έχει γεμίσει φαίνεται στα Summoners. Τίποτα δεν στέλνεται πουθενά.
+- Το site ζητά **μόνιμη αποθήκευση**, ώστε ο browser να μη σβήνει τα δεδομένα. Αν γεμίσει ο χώρος, βγαίνει μήνυμα αντί για σιωπηλή απώλεια.
+- **Backup όλων / Επαναφορά:** ένα JSON με όλους τους summoners. Η επαναφορά δέχεται και τα παλιά exports ενός account.
+- **Αυτόματο backup σε αρχείο** (Chrome/Edge): διαλέγεις μία φορά αρχείο στον υπολογιστή και γράφεται μετά από κάθε import.
+- **PWA:** εγκατάσταση σαν εφαρμογή (Chrome/Edge: εικονίδιο στη γραμμή διευθύνσεων, κινητό: «Προσθήκη στην αρχική οθόνη») και λειτουργία offline. Ο service worker είναι network-first, οπότε οι αλλαγές στο GitHub Pages φαίνονται αμέσως.
+
+## Συντομεύσεις
+| Πλήκτρο | Ενέργεια |
+|---|---|
+| **Ctrl+V** (οπουδήποτε) | Import του source |
+| `W` / `L` / `U` | +Win / +Loss / Undo |
+| `I` | Import |
+| `S` | Ρυθμίσεις |
+| `A` | Summoners |
+| `C` | Σύγκριση |
+
+## Για developers
+Το site χρειάζεται server (GitHub Pages ή `npx serve`), όχι άνοιγμα του `index.html` με διπλό κλικ.
+
+| Αρχείο | Ρόλος |
+|---|---|
+| `index.html`, `style.css` | Σελίδα και design (σκούρο, χωρίς frameworks) |
+| `rank.js` | Καθαρές συναρτήσεις rank/LP, κανόνες πτώσης, shields, όρια GM/Challenger |
+| `parser.js` | `parseProfile`, `parseChampions`, `lpFromMatches` με τεκμηριωμένους selectors |
+| `accounts.js` | Summoners, ιστορικό games χωρίς διπλά, backup/επαναφορά |
+| `traits.js` | Αρχέτυπα champions, σίγουρο WR, δυναμικό soloQ, KDA ανά ρόλο |
+| `app.js` | Calc, hero, session, ανάλυση, import, Ρυθμίσεις, backup σε αρχείο, PWA |
+| `champs.js` | Champion pool και coach |
+| `habits.js` | Συνήθειες & duo |
+| `progress.js` | Στιγμιότυπα, γράφημα rank, πορεία champions |
+| `summoners.js`, `compare.js` | Summoners και σύγκριση |
+| `sw.js`, `manifest.webmanifest`, `icons/` | PWA |
+| `scripts/fetch-champions.mjs` | Λήψη λίστας και εικόνων champions στο `champions/` |
+
+**Tests:**
 ```
-node scripts/fetch-champions.mjs
+npm install
+npm test                          # parser + rank (jsdom) πάνω στα tests/profile.html, tests/champions.html
+npx playwright install chromium   # μία φορά
+npm run test:ui                   # UI tests με Playwright: import, LP, pool, summoners/σύγκριση, συνήθειες, backup
 ```
-
-Δημιουργεί `champions/champions.json` και `champions/img/<Champion>.png`. Κάνε commit τον φάκελο `champions/`. Το site χρειάζεται server (GitHub Pages ή π.χ. `npx serve`), όχι άνοιγμα του αρχείου με διπλό κλικ.
-
-## Τι έχει γίνει από το πλάνο
-- **MMR:** αυτόματος μέσος όρος LP/Win και LP/Loss από τα τελευταία 10 games με πραγματικά LP, ρυθμιζόμενος συντελεστής (LP ανά 1 LP διαφοράς) και MMR ανά win, εύρος αβεβαιότητας (±LP).
-- **Πρόοδος:** demotion shields και κανόνες πτώσης (δεν υπάρχουν promo series στο παιχνίδι), προσομοίωση «κερδίζω X από τα επόμενα Y», πιθανότητα να φτάσεις τον στόχο σε N games (Monte Carlo), games/μέρα για στόχο με ημερομηνία.
-- **Ιστορικό:** κάθε Reset session αποθηκεύει το session με ημερομηνία (W/L, dodges, LP, rank), γράφημα LP ανά session, Export/Import JSON, streaks και tilt warning μετά από N losses.
-- **Ποιότητα:** `rank.js` με τις καθαρές συναρτήσεις (rank/LP, κανόνες πτώσης, shield), unit tests στο `tests/` (`npm install` μία φορά για το jsdom, μετά `npm test`· το `tests/parser.test.js` τρέχει τον parser πάνω στο `tests/profile.html`), προειδοποίηση όταν ο στόχος είναι ≤ τωρινό rank.
-- **MMR εύρος:** «από έως» LP διαφοράς MMR − rank, και γράφημα LP ανά game στο τρέχον session.
-- **Import από leagueofgraphs (μία σελίδα, `index.html`):** κουμπί Import ή Ctrl+V οπουδήποτε στη σελίδα, Ctrl+U στο προφίλ σου στο leagueofgraphs, αντιγραφή όλου του source και επικόλληση στο πλαίσιο (μόνο paste, χωρίς fetch/proxies). Ενημερώνει αυτόματα rank/LP και W/L και στα δύο queues (Solo/Duo + Flex) ταυτόχρονα, καθώς και την ανάλυση champions/lanes· τα πεδία παραμένουν πάντα επεξεργάσιμα με το χέρι. Ο parser (`parser.js`, `parseProfile`) διαβάζει: rank/LP και W/L ανά queue, ανά queue (Solo, Flex κ.λπ.) games/win rate/μέσο KDA, champions (games, W/L, win rate, KDA), ρόλους, τα τελευταία matches (αποτέλεσμα, KDA, CS, CS/min, KP, LP) και μέσο CS/min. Οι selectors είναι τεκμηριωμένοι στην αρχή του `parser.js`.
-- **Πολλά accounts:** κάθε paste αποθηκεύεται ως ξεχωριστό account (όνομα#tag + region) στο `localStorage`, με dropdown εναλλαγής και διαγραφή. Το calc και η ανάλυση δουλεύουν ανά account.
-- **Ανάλυση:** καλύτερα/χειρότερα picks (≥10 games), πίνακας champions (ταξινομείται με κλικ στην επικεφαλίδα) με πράσινο/κόκκινο ανά win rate, lanes ανά games/winrate, πρόσφατα games — όλα σε μία κάρτα στην κεντρική σελίδα για γρήγορο overview.
-- **UX:** μεγαλύτερα κουμπιά σε κινητό, Dodge (−5 LP), LP session με χρώμα.
-
-## Layout (dashboard)
-Η σελίδα πιάνει όλη την οθόνη και είναι στημένη για «με μια ματιά»:
-- **Top bar:** account, Solo/Duo ↔ Flex, Import και ⚙ Ρυθμίσεις.
-- **Hero:** rank → στόχος με progress, **wins για τον στόχο** στο WR της σεζόν (και στο 50% / 55%), LP ανά win/loss, πιθανότητα σε N games, MMR vs rank.
-- **Grid:** Session (+Win/+Loss, LP session, sparkline, streak) · Champions & lanes · Τελευταία games (W/L strip με LP).
-- **Κλειστά by default:** προσομοίωση, πίνακας wins ανά winrate, ιστορικό sessions, σεζόν & MMR, roster.
-- **Ρυθμίσεις (drawer):** τωρινό rank, στόχος, LP ανά game, shield, σεζόν/MMR, export/import, διαγραφή account. Κλικ στον στόχο στο hero τον ανοίγει κατευθείαν.
-
-Συντομεύσεις: **Ctrl+V οπουδήποτε** με το source του leagueofgraphs = import, `W` / `L` = +Win / +Loss, `U` = Undo, `I` = Import, `S` = Ρυθμίσεις.
-
-Απόδοση: χωρίς frameworks/βιβλιοθήκες, το Monte Carlo τρέχει εκτός του click και μόνο όταν αλλάξουν οι παράμετροι, τα γραφήματα του ιστορικού ζωγραφίζονται μόνο όταν είναι ανοιχτά, οι εικόνες champions φορτώνουν lazy.
-
-## Summoners (πολλά accounts: δικά σου, smurfs, φίλων)
-Κάθε paste (σελίδα προφίλ ή Champions) δημιουργεί ή ενημερώνει έναν summoner (όνομα#tag + region). Ο καθένας κρατά τα δικά του: προφίλ, champion pool, rank, στόχο, LP ανά game, sessions και ιστορικό, ξεχωριστά για Solo/Duo και Flex.
-- **Summoners** (κουμπί στο top bar ή `A`): πίνακας με όλους για σύγκριση: rank, W/L, WR, LP/game, wins για τον στόχο τους, top champion, KDA/CS, πότε ενημερώθηκαν. Ταξινομείται με κλικ και έχει Solo/Duo ↔ Flex.
-- **Ομάδες:** Εγώ / Smurf / Φίλοι. Το dropdown του top bar τους δείχνει ομαδοποιημένους. Ο πρώτος summoner μπαίνει «Εγώ», οι επόμενοι «Φίλοι» και το αλλάζεις από τον πίνακα.
-- **Άνοιγμα / Ανανέωση / Διαγραφή** ανά summoner. Το «Ανανέωση» ανοίγει το import για αυτόν.
-- **Αποθήκευση:** όλα μένουν τοπικά στο `localStorage` του browser (~5 MB, φαίνεται πόσο έχει γεμίσει). Το site ζητά από τον browser «μόνιμη αποθήκευση» ώστε να μη σβήνει τα δεδομένα όταν θέλει χώρο. Αν γεμίσει, βγαίνει μήνυμα αντί για σιωπηλή απώλεια.
-- **Backup όλων / Επαναφορά:** ένα αρχείο JSON με όλους τους summoners και τα stats τους, για άλλη συσκευή ή για σιγουριά. Η επαναφορά δέχεται και τα παλιά exports ενός account.
-
-## Σύγκριση summoners
-Η κεντρική σελίδα δείχνει πάντα τον summoner που έχεις επιλέξει στο dropdown. Η **Σύγκριση** (κουμπί στο top bar, στα Summoners ή `C`) βάζει 2 ή περισσότερους summoners δίπλα-δίπλα, για Solo/Duo ή Flex, σε ~50 πεδία, και τονίζει το καλύτερο ανά γραμμή:
-- **Ranked:** rank, games, W/L, WR, LP ανά win/loss, LP ανά game, εκτίμηση MMR vs rank, στόχος, LP/wins/games για τον στόχο.
-- **Απόδοση σεζόν:** KDA, kills/deaths/assists ανά game, CS/min, Gold/min, pentakills.
-- **Πρόσφατη φόρμα:** τελευταία games, WR, streak, LP, KDA, CS/min, kill participation, διάρκεια.
-- **Champion pool:** πλήθος champions, πόσο συγκεντρωμένο είναι το pool, πιο παιγμένος, καλύτερος/χειρότερος (adj WR), LP/game με τον καλύτερο, WR σε champions με <5 games, mastery, καλύτερο rank σε champion.
-- **Ρόλοι** και **sessions** του site.
-- **Κοινοί champions:** όσοι παίζονται από 2+ summoners, με games, WR και KDA του καθενός.
-
-Η επιλογή summoners και queue θυμάται. Αν πατήσεις το όνομα στην κορυφή μιας στήλης, ανοίγει η κεντρική σελίδα εκείνου του summoner.
-
-## Champion pool (paste της σελίδας Champions)
-Στο leagueofgraphs άνοιξε το tab **Champions** του προφίλ σου, Ctrl+U → Ctrl+A → Ctrl+C και Ctrl+V στη σελίδα (ή στο Import). Το site καταλαβαίνει μόνο του αν είναι η σελίδα προφίλ ή η σελίδα champions, και τα δύο αποθηκεύονται στο ίδιο account.
-
-Ο parser (`parseChampions` στο `parser.js`) διαβάζει ανά queue: games, winrate, μέσο K/D/A, CS/min, Gold/min, pentakills, rank στον champion (παγκόσμιο και region) και mastery. Η κάρτα «Champion pool» δείχνει για το τρέχον queue:
-- **Συμπεράσματα:** καλύτερος champion για climb (LP/game και games για τον στόχο αν παίζεις μόνο αυτόν), ποιοι σε κρατάνε πίσω (και πόσα LP κόστισαν στη σεζόν), WR των champions με λιγότερα από 5 games, πόσο συγκεντρωμένο είναι το pool, ποιοι αξίζουν περισσότερα games.
-- **Πίνακας** που ταξινομείται, με «Adj WR». Τα λίγα games τραβιούνται προς τον μέσο όρο σου (βάρος 15 games), ώστε ένα 3-0 να μη μετράει σαν 100%. Ο πίνακας έχει επίσης LP/game και games για στόχο με τα τωρινά LP ανά win/loss, και KDA/CS/Gold σε σχέση με τον μέσο όρο σου.
-
-**Για στόχο ανά champion / lane:** στα «Champions & lanes» και στο «Champion pool» κάθε champion (και κάθε lane) δείχνει πόσα games και wins χρειάζεσαι για τον στόχο αν παίζεις μόνο αυτόν, με το WR του (διορθωμένο για λίγα games) και τα τωρινά LP ανά win/loss. Τα νούμερα ενημερώνονται αμέσως όταν αλλάζεις στόχο, LP ή rank (και με κάθε +Win/+Loss).
-
-**Score για climb (όχι σκέτο WR):** η κατάταξη «καλύτερος για climb» (pool, coach, Champions & lanes, σύγκριση) γίνεται με το **score = σίγουρο WR + δυναμικό soloQ**:
-- **Σίγουρο WR:** το αναμενόμενο WR «τραβιέται» προς τον μέσο όρο σου όταν τα games είναι λίγα, και μετά παίρνουμε το κάτω όριο (≈84%). Έτσι 70% σε 17 games μετράει λιγότερο από 56% σε 400 games. Η «Σιγουριά» (χαλαρή / κανονική / αυστηρή) ρυθμίζει πόσο τιμωρούνται τα λίγα games.
-- **Δυναμικό soloQ:** κάθε champion έχει αρχέτυπο (`traits.js`): Splitpush, Hypercarry, Assassin, AoE teamfight, Skirmisher, Juggernaut, Mage, Catch, Marksman, Engage, Poke, Enchanter, Warden. Το καθένα έχει βαθμό 1-5 για το πόσο κουβαλάει σε ασυντόνιστο soloQ, και κάθε βαθμός πάνω/κάτω από το 3 μετράει ±1% WR. Είναι εκτίμηση και όχι data: το βάρος ρυθμίζεται (0 = μόνο τα δικά σου στατιστικά) και το αρχέτυπο οποιουδήποτε champion αλλάζει από τη λίστα στον πίνακα (κρατιέται για όλους τους summoners).
-- **KDA ανά champion:** το K/D/A κάθε champion (από το paste) συγκρίνεται με τον δικό σου μέσο όρο σε champions του ίδιου ρόλου (carries με carries, supports με supports, ώστε η Sona να μη «χάνει» στα kills). Στον πίνακα φαίνονται τα θετικά και τα αρνητικά (+K πολλά kills, +A πολλά assists, +D λίγα deaths / −K, −A, −D) και η επίδραση στο score. Καλύτερο KDA ratio και λιγότερα deaths ανεβάζουν το score έως ±2%, και η επίδραση μεγαλώνει με τα games. Το βάρος ρυθμίζεται (0 / κανονικό / μεγάλο). Στα συμπεράσματα βγαίνει και ποιος champion έχει το καλύτερο και ποιος το χειρότερο KDA για τον ρόλο του. Τα στιγμιότυπα κρατούν πλέον και το K/D/A ανά champion.
-- Score = σίγουρο WR + δυναμικό + KDA. Τα «games για στόχο» βγαίνουν από το ίδιο score, ώστε η κατάταξη και η εκτίμηση να συμφωνούν.
-
-## LP ανά win / loss: import και με το χέρι
-Τα +X / −Y στο hero είναι πεδία (κλικ και γράφεις), χωριστά για Solo/Duo και Flex. Δουλεύουν μαζί με το import:
-- **Το import ενημερώνει** όποια πλευρά (win / loss) βρει στα πρόσφατα games.
-- **Ό,τι γράφεις με το χέρι μετράει** μέχρι το επόμενο import που θα φέρει τιμή για εκείνη την πλευρά. Αν το import δεν βρει LP (π.χ. Flex που δεν έχεις παίξει πρόσφατα), μένει η δική σου τιμή.
-- Κάτω από τα LP φαίνεται η πηγή ανά πλευρά, π.χ. «win: import (2) · loss: χειροκίνητο». Όταν λείπει τιμή γράφει «γράψε το».
-- **Κλείδωμα** (προαιρετικό): κρατάει τις τιμές σου και κανένα import δεν τις αλλάζει, μέχρι «ξεκλείδωμα». Το **«↺ από import»** επαναφέρει τις τιμές του import.
-
-## Πρόοδος, coach, PWA
-- **Πρόοδος (από τα imports):** κάθε paste κρατά ένα στιγμιότυπο (rank, W/L, champions) ανά summoner. Η κάρτα «Πρόοδος» δείχνει γράφημα rank στον χρόνο με τη γραμμή του στόχου, LP από την αρχή και πίνακα με τις αλλαγές ανά paste. Μετά από κάθε import βγαίνει diff, π.χ. «Από χθες: Solo/Duo 4W 1L, +54 LP · Lissandra 3-1».
-- **Hero:** επιλογή WR για τον υπολογισμό (σεζόν / πρόσφατα / 50% / 55%), ώρες παιχνιδιού για τον στόχο (από τη μέση διάρκεια game), «≥X wins στα επόμενα 20», ένδειξη demotion shield και τάση LP από τα πρόσφατα games.
-- **Coach:** μία γραμμή κάτω από το hero με το τι να παίξεις (καλύτεροι για climb), τι να αποφύγεις, WR στα blind picks, πρόσφατη φόρμα και «Διάλειμμα» μετά από N losses.
-- **Streak** από τα πρόσφατα games του import όταν το session είναι άδειο.
-- **PWA:** εγκατάσταση σαν εφαρμογή (Chrome/Edge: εικονίδιο εγκατάστασης στη γραμμή διευθύνσεων, κινητό: «Προσθήκη στην αρχική οθόνη»), άνοιγμα και offline. Ο service worker (`sw.js`) είναι network-first, οπότε κάθε αλλαγή στο GitHub Pages φαίνεται αμέσως.
-- **Αυτόματο backup σε αρχείο** (Summoners → Αυτόματο backup, Chrome/Edge): διαλέγεις μία φορά αρχείο και γράφεται εκεί όλο το backup μετά από κάθε import.
+Το GitHub Actions (`.github/workflows/test.yml`) τρέχει και τα δύο σε κάθε push στο `main` και σε κάθε PR.
 
 ## Roadmap
 ✅ = έγινε · ⬜ = μένει
 
 ### Γρήγορα stats
-- ✅ Wins για τον στόχο στο hero, με επιλογή WR (σεζόν / πρόσφατα / 50% / 55%)
+- ✅ Wins για τον στόχο στο hero, με επιλογή WR (σεζόν / πρόσφατα / 50% / 55% / δικό σου)
 - ✅ Ώρες παιχνιδιού για τον στόχο και «≥X wins στα επόμενα 20»
-- ✅ Badge για demotion shield
-- ⬜ Demotion shields και στον πίνακα «Wins ανά winrate» (στην πιθανότητα και στο +Win/+Loss ήδη μετράνε)
-- ⬜ Custom WR στο hero (π.χ. 53%) και «τι αν κάνω X/Y» δίπλα στον στόχο
+- ✅ Badge για demotion shield, και πιθανότητα με shields στον πίνακα «Wins ανά winrate»
+- ✅ LP ανά win/loss από το import και με το χέρι, με προαιρετικό κλείδωμα
+- ✅ Master / Grandmaster / Challenger με όρια στις Ρυθμίσεις
+- ⬜ Μεταβλητά LP στην προσομοίωση (η τάση ήδη φαίνεται στο hero)
+- ⬜ Import των ορίων GM/Challenger από τη σελίδα ladder (paste)
 
 ### Import / δεδομένα
-- ✅ LP ανά win/loss από τα πρόσφατα games του import
-- ✅ Ιστορικό από τα imports (στιγμιότυπα, γράφημα rank, diff από το προηγούμενο paste)
-- ✅ Champion pool από τη σελίδα Champions
-- ⬜ Τα πρόσφατα games του import να μπαίνουν και στο session (sparkline, MMR εύρος) με αναγνώριση διπλών, ώστε να μη χρειάζεται +Win/+Loss
-- ⬜ Μεταβλητά LP: η προσομοίωση να χρησιμοποιεί την τάση του gain/loss αντί για σταθερό +X/−Y (η τάση ήδη φαίνεται στο hero)
-- ⬜ Champion ανά game στο +Win/+Loss (από το roster) και KDA ανά champion
-- ⬜ Matchups: paste της σελίδας ενός champion → WR ανά αντίπαλο, «μην τον διαλέξεις απέναντι σε…»
-- ⬜ Duo: WR όταν παίζεις με συγκεκριμένους φίλους, αν το δείχνει η σελίδα
-- ⬜ Winrate ανά ώρα/μέρα, αν ο parser βγάλει timestamps από τα matches
-- ⬜ (Μεγάλο) Fetch με όνομα#tag μέσω Riot API και δικού proxy (Cloudflare Worker / Azure Function) με το key κρυφό. Το branch `feature/fetch-lab` έχει το πειραματικό lab και έτοιμο `proxy/worker.js`
+- ✅ Σελίδα προφίλ και σελίδα Champions με paste. Η σελίδα αναγνωρίζεται μόνη της
+- ✅ Μόνιμο ιστορικό games χωρίς διπλά (id + ώρα ανά game)
+- ✅ Στιγμιότυπα ανά paste, γράφημα rank, diff
+- ✅ Duo από το «Recently played with»
+- ✅ Winrate ανά μέρα / ώρα / game της ημέρας
+- ⬜ Τα games του ιστορικού και στο session (sparkline, MMR εύρος), ώστε να μη χρειάζεται +Win/+Loss
+- ⬜ Champion ανά game στο +Win/+Loss από το roster
+- ⬜ Matchups: paste της σελίδας ενός champion → WR ανά αντίπαλο
+- ⬜ Duo ανά περίοδο (τελευταίες 30 μέρες), που είναι ξεχωριστή σελίδα στο leagueofgraphs
+- ⬜ (Μεγάλο) Fetch με όνομα#tag μέσω Riot API και δικού proxy (Cloudflare Worker / Azure Function) με το key κρυφό. Το branch `feature/fetch-lab` έχει πειραματικό lab και έτοιμο `proxy/worker.js`
 
 ### Ανάλυση
-- ✅ Καλύτεροι / χειρότεροι champions, adj WR, games για στόχο ανά champion και lane
-- ✅ Coach γραμμή (παίξε / απόφυγε / blind picks / φόρμα / διάλειμμα)
+- ✅ Score για climb: σίγουρο WR + δυναμικό soloQ ανά αρχέτυπο + KDA ανά ρόλο
+- ✅ Δυναμικό ανάλογα με το elo
+- ✅ Coach (παίξε / απόφυγε / blind picks / φόρμα / σταμάτα μετά από losses)
+- ✅ Tilt: WR μετά από 1 και 2+ losses από το ιστορικό
+- ✅ Πορεία WR και K/D/A ανά champion στον χρόνο
 - ✅ Σύγκριση summoners (~50 πεδία) και κοινοί champions
-- ⬜ Tilt: WR μετά από 2+ losses στη σειρά (χρειάζεται μακρύτερο ιστορικό games)
-- ✅ Score για climb: σίγουρο WR (λίγα games = πιο συντηρητικό) + δυναμικό soloQ ανά αρχέτυπο champion
-- ⬜ Πρόταση pick ανά lane (χρειάζεται ρόλο ανά champion από τη σελίδα Champions ανά lane)
-- ✅ KDA ανά champion στο score, με θετικά/αρνητικά σε σχέση με τον ρόλο
-- ⬜ Πορεία του KDA ανά champion στον χρόνο (τα στιγμιότυπα ήδη το κρατούν)
-- ⬜ Δεύτερο αρχέτυπο ανά champion και επιμέρους χαρακτηριστικά (scaling, early game, waveclear) για πιο λεπτό δυναμικό
-- ⬜ Δυναμικό ανάλογα με το elo (π.χ. οι splitpushers μετράνε περισσότερο σε χαμηλά elo, ο συντονισμός σε υψηλά)
+- ⬜ Πρόταση pick ανά lane (χρειάζεται ρόλο ανά champion: σελίδα Champions φιλτραρισμένη ανά lane)
+- ⬜ Δεύτερο αρχέτυπο ανά champion και επιμέρους χαρακτηριστικά (scaling, early game, waveclear)
+- ⬜ WR ανά champion σε συνδυασμό με ώρα/μέρα (π.χ. «Teemo μόνο απογεύματα»)
 
 ### Ποιότητα / UX
-- ✅ Full-screen dashboard, ήσυχο σκούρο design, shortcuts, Ctrl+V import
+- ✅ Full-screen dashboard, σκούρο design, shortcuts, Ctrl+V import
 - ✅ Πολλοί summoners με ομάδες, backup όλων, μόνιμη αποθήκευση, αυτόματο backup σε αρχείο
 - ✅ PWA (εγκατάσταση, offline)
+- ✅ UI tests με Playwright και CI σε GitHub Actions
 - ⬜ Επιλογή γλώσσας EL/EN
-- ⬜ Διαχωρισμός Master / Grandmaster / Challenger. Τα όρια GM/Challenger είναι ανά region και αλλάζουν καθημερινά, οπότε θέλει χειροκίνητο πεδίο ή import από τη σελίδα ladder
-- ⬜ Σπάσιμο του `app.js` σε ES modules (`ui/`, `storage.js`, `calc.js`), χωρίς build. Οι υπολογισμοί rank βρίσκονται ήδη στο `rank.js`
-- ⬜ UI tests με Playwright (import → hero → pool → σύγκριση) στο `npm test`
+- ⬜ Σπάσιμο του `app.js` σε ES modules (`ui/`, `storage.js`, `calc.js`), χωρίς build
 - ⬜ Ενημέρωση μόνο των κομματιών που αλλάζουν στο `render()` αντί για όλη τη σελίδα
+- ⬜ Αποθήκευση του ιστορικού σε IndexedDB αν ξεπεράσει το όριο του `localStorage`

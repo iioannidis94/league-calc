@@ -21,3 +21,13 @@ test("shield starts on tier promotion and counts down", () => {
   assert.strictEqual(nextShield(410, 430, 10), 9);
   assert.strictEqual(nextShield(2790, 2810, 0), 3);
 });
+
+test("apex labels: Master+ without cutoffs, GM/Challenger with cutoffs", () => {
+  const { APEX_CUT, label } = require("../rank.js");
+  assert.strictEqual(label(2800 + 150), "Master+ 150 LP");
+  APEX_CUT.gm = 200; APEX_CUT.ch = 500;
+  assert.strictEqual(label(2800 + 150), "Master 150 LP");
+  assert.strictEqual(label(2800 + 250), "Grandmaster 250 LP");
+  assert.strictEqual(label(2800 + 650), "Challenger 650 LP");
+  APEX_CUT.gm = APEX_CUT.ch = null;
+});

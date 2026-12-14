@@ -12,9 +12,16 @@ function fromTotal(t) {
 function toTotal(tier, div, lp) {
   return tier >= APEX ? APEX * 400 + lp : tier * 400 + div * 100 + lp;
 }
+// Όρια Grandmaster / Challenger σε LP πάνω από το Master. Αλλάζουν ανά region και καθημερινά (ladder),
+// οπότε τα ορίζεις στις Ρυθμίσεις. Χωρίς όρια όλα δείχνουν «Master+»
+const APEX_CUT = { gm: null, ch: null };
+try { if (typeof localStorage !== "undefined") Object.assign(APEX_CUT, JSON.parse(localStorage.getItem("lolApexCut")) || {}); } catch {}
+const apexName = lp => APEX_CUT.ch != null && lp >= APEX_CUT.ch ? "Challenger"
+  : APEX_CUT.gm != null && lp >= APEX_CUT.gm ? "Grandmaster"
+  : APEX_CUT.gm != null || APEX_CUT.ch != null ? "Master" : "Master+";
 const label = t => {
   const r = fromTotal(t);
-  return r.tier >= APEX ? `Master+ ${r.lp} LP` : `${TIERS[r.tier]} ${DIVS[r.div]} ${r.lp} LP`;
+  return r.tier >= APEX ? `${apexName(r.lp)} ${r.lp} LP` : `${TIERS[r.tier]} ${DIVS[r.div]} ${r.lp} LP`;
 };
 
 // Κανόνες Riot: χωρίς promo series. Μέσα στο tier, χάνοντας στο 0 LP πέφτεις division αμέσως (τα LP μεταφέρονται).
@@ -33,4 +40,4 @@ function nextShield(before, after, shield) {
   return Math.max(0, shield - 1);
 }
 
-if (typeof module !== "undefined") module.exports = { TIERS, DIVS, APEX, fromTotal, toTotal, label, applyLoss, nextShield };
+if (typeof module !== "undefined") module.exports = { TIERS, DIVS, APEX, APEX_CUT, fromTotal, toTotal, label, applyLoss, nextShield };

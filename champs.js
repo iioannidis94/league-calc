@@ -127,7 +127,7 @@ function renderPool() {
         <td class="${rel(c.goldMin, d.avg.gold).trim()}">${c.goldMin == null ? "-" : Math.round(c.goldMin)}</td>
         <td>${c.mastery == null ? "-" : `${c.mastery} <small>${Math.round((c.masteryPts || 0) / 1000)}k</small>`}</td>
         <td>${c.regionalRank == null ? "-" : c.regionalRank.toLocaleString("el-GR")}</td></tr>`).join("")}</tbody></table></div>
-    <p><small>${shown.length} από ${list.length} champions (με ≥${minG} games). Αναμ. WR: τα λίγα games «τραβιούνται» προς τον μέσο όρο σου (${SHRINK_GAMES} games βάρος). Σίγουρο: το κάτω όριο του αναμενόμενου WR, άρα 70% σε 17 games μετράει λιγότερο από 56% σε 400. Τύπος: αρχέτυπο με δυναμικό soloQ (εκτίμηση, το αλλάζεις από τη λίστα). K/D/A: σύγκριση με τον μέσο όρο σου σε champions του ίδιου ρόλου (carries με carries, supports με supports). Το καλύτερο KDA ratio και τα λιγότερα deaths ανεβάζουν το score έως ±2%, και η επίδραση μεγαλώνει με τα games. Score = σίγουρο + δυναμικό + KDA, και με αυτό γίνεται η κατάταξη. «Για στόχο» (games · wins) με το score και τα τωρινά +${S.gain} / −${S.loss} LP. Στα KDA, CS, Gold: έντονο = πάνω από τον μέσο όρο σου, αχνό = κάτω.</small></p>`;
+    <p><small>${shown.length} από ${list.length} champions (με ≥${minG} games). Αναμ. WR: τα λίγα games «τραβιούνται» προς τον μέσο όρο σου (${SHRINK_GAMES} games βάρος). Σίγουρο: το κάτω όριο του αναμενόμενου WR, άρα 70% σε 17 games μετράει λιγότερο από 56% σε 400. Τύπος: αρχέτυπο με δυναμικό soloQ (εκτίμηση, το αλλάζεις από τη λίστα). Η επίδρασή του μετράει ×${eloFactor(S.cur)} στο elo σου (×1.25 έως Gold, ×1 Plat-Emerald, ×0.8 Diamond, ×0.6 Master+). K/D/A: σύγκριση με τον μέσο όρο σου σε champions του ίδιου ρόλου (carries με carries, supports με supports). Το καλύτερο KDA ratio και τα λιγότερα deaths ανεβάζουν το score έως ±2%, και η επίδραση μεγαλώνει με τα games. Score = σίγουρο + δυναμικό + KDA, και με αυτό γίνεται η κατάταξη. «Για στόχο» (games · wins) με το score και τα τωρινά +${S.gain} / −${S.loss} LP. Στα KDA, CS, Gold: έντονο = πάνω από τον μέσο όρο σου, αχνό = κάτω.</small></p>`;
   box.querySelectorAll("th[data-ps]").forEach(t => t.onclick = () => {
     const k = t.dataset.ps;
     poolDir = poolSort === k ? -poolDir : k === "name" ? 1 : -1;
@@ -160,6 +160,11 @@ function renderCoach() {
   for (let i = g.length - 1; i >= 0 && g[i] === false; i--) ls++;
   if (!g.length) for (const m of rm) { if (m.result === "loss") ls++; else break; }
   if (ls >= Math.max(1, S.tiltN || 3)) items.push(`<span class="bad"><b>Διάλειμμα:</b> ${ls} losses στη σειρά</span>`);
+  // Από το ιστορικό: αν μετά από 2+ losses το WR σου πέφτει, το coach το λέει όταν είσαι σε 2+ losses
+  if (typeof habitStats === "function") {
+    const hs = habitStats(queueGames(true)), t = hs.after.loss2, b = wrOf(hs.all) ?? 0.5;
+    if (t.n >= HAB_MIN && wrOf(t) <= b - 0.05) items.push(`<span${ls >= 2 ? ' class="bad"' : ""}><span class="lbl">Μετά από 2 losses</span>${wrPct(wrOf(t))} <small>(${t.n}g)</small>${ls >= 2 ? " → σταμάτα τώρα" : ""}</span>`);
+  }
   box.hidden = !items.length;
   box.innerHTML = items.join("");
 }

@@ -28,11 +28,29 @@ const realAccounts = () => Object.values(DB.accounts).filter(a => a.id !== "manu
 function newAccount(id, label) {
   return { id, label, group: realAccounts().length ? "friend" : "me", profile: null, added: Date.now() };
 }
+// Μόνιμο ιστορικό games ανά account: κάθε import προσθέτει τα νέα games (με βάση το id, χωρίς διπλά)
+const GAMES_MAX = 1500;
+function mergeGames(account, matches) {
+  const log = account.games || [], seen = new Set(log.map(g => g.id));
+  let added = 0;
+  for (const m of matches || []) {
+    if (!m.id || seen.has(m.id)) continue;
+    seen.add(m.id);
+    log.push({ id: m.id, ts: m.ts, champion: m.champion, result: m.result, queue: m.queue, lp: m.lp, kda: m.kda, kdaRatio: m.kdaRatio, cs: m.cs, csMin: m.csMin, kp: m.kp, seconds: m.seconds });
+    added++;
+  }
+  // Νεότερο πρώτο. Games χωρίς ώρα μένουν στη σειρά που ήρθαν
+  log.sort((x, y) => (y.ts || 0) - (x.ts || 0));
+  if (log.length > GAMES_MAX) log.length = GAMES_MAX;
+  account.games = log;
+  return added;
+}
 function upsertAccount(p) {
   if (!p.name) throw new Error("δεν βρέθηκε όνομα summoner· επικόλλησε το source της σελίδας προφίλ");
   const id = `${p.name}#${p.tag}@${p.region}`.toLowerCase();
   const label = `${p.name}#${p.tag}` + (p.region ? ` (${p.region.toUpperCase()})` : "");
-  DB.accounts[id] = { ...(DB.accounts[id] || newAccount(id, label)), id, label, profile: { queues: p.queues, matches: p.matches, csMin: p.csMin, ranked: p.ranked, lp: p.lp, stamp: Date.now() } };
+  DB.accounts[id] = { ...(DB.accounts[id] || newAccount(id, label)), id, label, profile: { queues: p.queues, matches: p.matches, csMin: p.csMin, ranked: p.ranked, lp: p.lp, playedWith: p.playedWith || {}, stamp: Date.now() } };
+  DB.accounts[id].lastAdded = mergeGames(DB.accounts[id], p.matches);
   DB.active = id;
   saveAccounts();
 }
