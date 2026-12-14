@@ -71,8 +71,23 @@ function parseQueues(doc) {
   return out;
 }
 
+// Ώρα κάθε game: <script id="tooltipData"> {"match-<id>": "<span data-timestamp=\"ms\">…"} 
+function matchTimes(doc) {
+  const out = {};
+  try {
+    const j = JSON.parse(doc.getElementById("tooltipData")?.textContent || "{}");
+    for (const [k, v] of Object.entries(j)) {
+      const m = k.match(/^match-(\d+)$/), t = String(v).match(/data-timestamp="?(\d{10,})/);
+      if (m && t) out[m[1]] = +t[1];
+    }
+  } catch {}
+  return out;
+}
+// Matches: id (μοναδικό, για να μη μετράνε διπλά σε επόμενα imports) και ώρα έναρξης (ms) όπου βρεθεί
 function parseMatches(doc) {
+  const times = matchTimes(doc);
   return [...doc.querySelectorAll(".lolg-mh__row")].map(r => {
+    const id = (r.querySelector('[tooltip-var^="match-"]')?.getAttribute("tooltip-var") || r.querySelector('a[href*="/match/"]')?.getAttribute("href") || "").match(/(\d{6,})/)?.[1] || null;
     const result = txt(r, ".lolg-mh__c-line .lolg-mh__result");
     const dur = txt(r, ".lolg-mh__c-meta .lolg-mh__c-duration").match(/(?:(\d+)min)?\s*(?:(\d+)s)?/) || [];
     return {
@@ -86,6 +101,7 @@ function parseMatches(doc) {
       csMin: num(txt(r, ".lolg-mh__c-cs .lolg-mh__c-sub")),
       kp: (num(txt(r, ".lolg-mh__c-kp .lolg-mh__c-figure")) ?? 0) / 100,
       seconds: (+dur[1] || 0) * 60 + (+dur[2] || 0),
+      id, ts: id && times[id] ? times[id] : null,
     };
   });
 }
@@ -128,6 +144,22 @@ function lpFromMatches(matches, n = 10) {
   return out;
 }
 
+// «Recently played with» ανά queue (σεζόν): .lolg-pw__panel[data-queue] → .lolg-pw__friend
+//   data-sort-played = games μαζί, data-sort-winrate = WR μαζί (0..1), .lolg-pw__rank = rank του φίλου
+function parsePlayedWith(doc) {
+  const out = {};
+  doc.querySelectorAll(".lolg-pw__panel[data-queue]").forEach(p => {
+    const l = [...p.querySelectorAll(".lolg-pw__friend")].map(f => ({
+      name: txt(f, ".lolg-pw__name") || f.dataset.sortName || "",
+      games: num(f.dataset.sortPlayed) || 0,
+      wr: num(f.dataset.sortWinrate),
+      rank: txt(f, ".lolg-pw__rank span"),
+    })).filter(f => f.name && f.games);
+    if (l.length) out[p.dataset.queue] = l;
+  });
+  return out;
+}
+
 // Πλήρης ανάλυση προφίλ
 function parseProfile(html, DP) {
   const doc = parseDoc(html, DP);
@@ -135,7 +167,7 @@ function parseProfile(html, DP) {
   const matches = parseMatches(doc);
   const played = matches.filter(m => m.result !== "remake" && m.csMin != null && m.seconds > 300);
   const csMin = played.length ? played.reduce((s, m) => s + m.csMin, 0) / played.length : null;
-  return { ...parseIdentity(doc), ranked: { solo: parseRanked(doc, "solo"), flex: parseRanked(doc, "flex") }, queues, matches, csMin, lp: lpFromMatches(matches) };
+  return { ...parseIdentity(doc), ranked: { solo: parseRanked(doc, "solo"), flex: parseRanked(doc, "flex") }, queues, matches, csMin, lp: lpFromMatches(matches), playedWith: parsePlayedWith(doc) };
 }
 
 // ---- Σελίδα «Champions» (/summoner/champions/<region>/<name>-<tag>), επίσης paste του source ----

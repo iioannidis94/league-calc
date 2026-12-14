@@ -53,8 +53,18 @@ const TRAITS = Object.assign({ w: 1, z: 1, kw: 1, over: {} }, (() => { try { ret
 const saveTraits = () => { try { localStorage.setItem(TRAITS_KEY, JSON.stringify(TRAITS)); } catch {} };
 
 const archOf = name => TRAITS.over[name] || CHAMP_ARCH[name] || "unknown";
-// Διόρθωση WR από το δυναμικό: ±1% ανά βαθμό γύρω από το 3, επί το βάρος
-const potAdjOf = name => (ARCH[archOf(name)].soloq - 3) * 0.01 * TRAITS.w;
+// Το δυναμικό μετράει περισσότερο σε χαμηλά elo (λιγότερος συντονισμός, ο carry/splitpusher κερδίζει μόνος)
+// και λιγότερο σε υψηλά (οι ομάδες τιμωρούν, οι engage/enchanters αποδίδουν καλύτερα)
+function eloFactor(cur) {
+  if (cur == null) return 1;
+  if (cur < 1600) return 1.25;   // Iron – Gold
+  if (cur < 2400) return 1;      // Platinum – Emerald
+  if (cur < 2800) return 0.8;    // Diamond
+  return 0.6;                    // Master+
+}
+const curElo = () => (typeof S !== "undefined" && S ? S.cur : null);
+// Διόρθωση WR από το δυναμικό: ±1% ανά βαθμό γύρω από το 3, επί το βάρος και τον συντελεστή elo
+const potAdjOf = name => (ARCH[archOf(name)].soloq - 3) * 0.01 * TRAITS.w * eloFactor(curElo());
 
 // Όλα τα νούμερα για έναν champion: wins/games του, μέσο WR σου (base)
 //   adj   = αναμενόμενο WR (για «games για στόχο»)

@@ -74,6 +74,7 @@ main { padding: 20px 24px 40px; max-width: 1920px; margin: 0 auto; display: grid
 .wr-seg { display: inline-flex; gap: 2px; margin-left: 6px; vertical-align: middle; }
 .wr-seg button { padding: 0 6px; font-size: .68rem; border-radius: 4px; background: transparent; color: var(--dim); border-color: var(--line); }
 .wr-seg button.on { color: var(--fg); border-color: var(--acc); }
+.wr-seg input { width: 4.2em; padding: 0 4px; font-size: .72rem; height: 18px; margin-left: 2px; }
 .coach { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; padding: 10px 18px; border: 1px solid var(--line); border-radius: var(--r); background: var(--card); font-size: .86rem; }
 .coach .lbl { display: inline; margin-right: 6px; }
 .coach .bad { color: var(--loss); }
@@ -151,6 +152,17 @@ td.goal { color: var(--acc); }
 .pool-t td.score { color: var(--fg); font-weight: 600; }
 .pool-t td.kda-c { white-space: nowrap; }
 .pool-t td.kda-c span, #analysis td span.pos, #analysis td span.neg, .coach span.pos, .coach span.neg { font-size: .7rem; margin-left: 2px; }
+
+/* Συνήθειες */
+.hab-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin-bottom: 14px; }
+.hab-grid h3 { margin: 4px 0 6px; font-size: .78rem; color: var(--mut); font-weight: 500; }
+.hab-row { display: grid; grid-template-columns: 9.5em minmax(40px, 1fr) 3em 3.6em 3.4em; gap: 8px; align-items: center; font-size: .85rem; padding: 2px 0; }
+.hab-row > span:first-child { white-space: nowrap; }
+.hab-row > span:first-child small { color: var(--dim); }
+.hab-row b { text-align: right; } .hab-row small { text-align: right; }
+.duo-t td:first-child { white-space: nowrap; }
+@media (max-width: 1100px) { .hab-grid { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 700px) { .hab-grid { grid-template-columns: 1fr; } }
 
 /* Πρόοδος */
 .prog-chart { width: 100%; height: auto; display: block; margin: 6px 0 12px; }

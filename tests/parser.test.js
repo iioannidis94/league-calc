@@ -37,7 +37,7 @@ test("roles in soloqueue", () => {
 });
 test("recent matches and CS/min (remakes excluded)", () => {
   assert.strictEqual(p.matches.length, 10);
-  assert.deepStrictEqual(p.matches[0], { champion: "Teemo", result: "loss", queue: "Soloqueue", lp: -21, kda: { k: 8, d: 8, a: 7 }, kdaRatio: 1.88, cs: 307, csMin: 8.6, kp: 0.56, seconds: 2135 });
+  assert.deepStrictEqual(p.matches[0], { champion: "Teemo", result: "loss", queue: "Soloqueue", lp: -21, kda: { k: 8, d: 8, a: 7 }, kdaRatio: 1.88, cs: 307, csMin: 8.6, kp: 0.56, seconds: 2135, id: "4038732353", ts: 1796935024494 });
   assert.strictEqual(p.matches.filter(m => m.result === "remake").length, 1);
   assert.ok(Math.abs(p.csMin - 6.622) < 0.001);
 });
@@ -72,4 +72,16 @@ test("champions page: identity, queues and per-champion stats", () => {
   assert.deepStrictEqual([l.key, l.games, l.wins, l.csMin, l.goldMin, l.regionalRank, l.mastery], [127, 384, 217, 6.6, 425.6, 213, 59]);
   assert.deepStrictEqual(l.kda, { k: 8.4, d: 7, a: 9.7 });
   assert.strictEqual(c.queues.arena[0].csMin, null); // το arena δεν έχει στήλη CS
+});
+
+test("matches: unique id and start time", () => {
+  assert.strictEqual(p.matches[0].id, "4038732353");
+  assert.strictEqual(p.matches[0].ts, 1796935024494);
+  assert.strictEqual(new Set(p.matches.map(m => m.id)).size, p.matches.length);
+  assert.ok(p.matches.every(m => m.ts > 1.7e12));
+});
+test("played with: per queue, games and winrate together", () => {
+  const l = p.playedWith.soloqueue[0];
+  assert.deepStrictEqual(l, { name: "Lfs13#EUNE", games: 325, wr: 0.510769, rank: "Master" });
+  assert.ok(p.playedWith.flex.length >= 1);
 });

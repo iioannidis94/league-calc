@@ -161,13 +161,15 @@ function render() {
       const g = Math.ceil(remain / net);
       games = g; wins = Math.round(g * p); losses = g - wins;
     }
-    rows.push(`<tr><td>${wr}%</td><td>${net.toFixed(1)}</td><td>${games}</td><td class="pos">${wins}</td><td class="neg">${losses}</td></tr>`);
+    rows.push(`<tr><td>${wr}%</td><td>${net.toFixed(1)}</td><td>${games}</td><td class="pos">${wins}</td><td class="neg">${losses}</td><td class="tp" data-wr="${wr}">…</td></tr>`);
   }
   $("tbl").innerHTML = rows.join("");
+  tblProbKey = ""; fillTableProbs();
   renderExtras(remain);
   if (analysisReady) renderAnalysis();
   if (typeof renderPool === "function") renderPool();
   if (typeof renderProgress === "function") renderProgress();
+  if (typeof renderHabits === "function") renderHabits();
   save();
 }
 
@@ -192,11 +194,15 @@ function seasonWr() {
   const g = (S.rw || 0) + (S.rl || 0);
   return g ? S.rw / g : null;
 }
-// Τα τελευταία games του import στο τρέχον queue (χωρίς remakes), νεότερο πρώτο
-function recentMatches() {
-  const re = S.q === "flex" ? /flex/i : /solo/i;
-  return (acc().profile?.matches || []).filter(m => re.test(m.queue || "") && m.result !== "remake");
+// Games του τρέχοντος queue (χωρίς remakes), νεότερο πρώτο: από το μόνιμο ιστορικό όλων των imports,
+// αλλιώς από το τελευταίο import
+function queueGames(withRemakes) {
+  const re = S.q === "flex" ? /flex/i : /solo/i, a = acc();
+  const src = a.games?.length ? a.games : a.profile?.matches || [];
+  return src.filter(m => re.test(m.queue || "") && (withRemakes || m.result !== "remake"));
 }
+// Τα πρόσφατα (έως 20) games του queue
+function recentMatches() { return queueGames().slice(0, 20); }
 // WR για το hero: σεζόν, πρόσφατα (τελευταία games του import) ή σταθερό 50/55%
 const WR_MODES = { season: "Σεζόν", recent: "Πρόσφατα", 50: "50%", 55: "55%" };
 function heroWr() {
@@ -206,6 +212,7 @@ function heroWr() {
     if (m.length >= 3) return { p: m.filter(x => x.result === "win").length / m.length, txt: `WR τελευταίων ${m.length} games` };
   }
   if (mode === "50" || mode === "55") return { p: +mode / 100, txt: `WR ${mode}%` };
+  if (mode === "custom" && S.wrCustom > 0) return { p: S.wrCustom / 100, txt: "WR (δικό σου)" };
   const s = seasonWr();
   return s == null ? { p: 0.5, txt: "WR 50% (χωρίς σεζόν)" } : { p: s, txt: "WR σεζόν" };
 }
@@ -227,8 +234,18 @@ function renderHeroWins(remain) {
       + `<br>ή ${w20 == null ? "δεν φτάνεις σε 20 games" : `≥${w20} wins στα επόμενα 20`}`;
   $("heroWr").textContent = `${txt} ${pct}%`;
   document.querySelectorAll("[data-wr]").forEach(b => b.classList.toggle("on", b.dataset.wr === (S.wrMode || "season")));
+  const ci = $("wrCustom");
+  ci.hidden = S.wrMode !== "custom";
+  if (document.activeElement !== ci) ci.value = S.wrCustom || "";
 }
-document.querySelectorAll("[data-wr]").forEach(b => b.addEventListener("click", () => { S.wrMode = b.dataset.wr; render(); }));
+document.querySelectorAll("[data-wr]").forEach(b => b.addEventListener("click", () => {
+  S.wrMode = b.dataset.wr;
+  if (S.wrMode === "custom") { if (!S.wrCustom) S.wrCustom = 53; render(); $("wrCustom").focus(); $("wrCustom").select(); }
+  else render();
+}));
+// Δικό σου WR (π.χ. 53%) για το «τι αν»: αλλάζει hero, πιθανότητα και προσομοίωση
+$("wrCustom").addEventListener("change", () => { const v = Math.min(99, Math.max(1, +$("wrCustom").value || 0)); if (v) S.wrCustom = Math.round(v * 10) / 10; render(); });
+$("wrCustom").addEventListener("keydown", e => { if (e.key === "Enter") e.target.blur(); });
 
 // Τάση LP από τα πρόσφατα games του import: νεότερα vs παλαιότερα (θετικό = καλυτερεύει)
 function lpTrend() {
@@ -259,6 +276,15 @@ function onManualChange() {
   render();
 }));
 ["heroGain", "heroLoss"].forEach(id => $(id).addEventListener("keydown", e => { if (e.key === "Enter") e.target.blur(); }));
+
+// Όρια GM / Challenger (κοινά για όλους τους summoners)
+$("apexGm").value = APEX_CUT.gm ?? ""; $("apexCh").value = APEX_CUT.ch ?? "";
+["apexGm", "apexCh"].forEach(id => $(id).addEventListener("change", () => {
+  const v = $(id).value === "" ? null : Math.max(0, Math.round(+$(id).value));
+  APEX_CUT[id === "apexGm" ? "gm" : "ch"] = v;
+  try { localStorage.setItem("lolApexCut", JSON.stringify(APEX_CUT)); } catch {}
+  render();
+}));
 
 $("shield").addEventListener("change", () => { S.shield = Math.max(0, Math.floor(+$("shield").value) || 0); render(); });
 $("landing").addEventListener("change", () => { S.landing = Math.min(99, Math.max(0, Math.floor(+$("landing").value) || 0)); render(); });
@@ -540,7 +566,8 @@ $("parseHtml").onclick = () => {
     const fmt = r => r.cur != null ? `${label(r.cur)}${r.w != null ? ` (${r.w}W/${r.l}L)` : ""}` : (r.w != null ? `${r.w}W/${r.l}L` : "-");
     const diff = typeof recordSnapshot === "function" ? recordSnapshot() : "";
     if (typeof renderProgress === "function") renderProgress();
-    toast(`Ενημερώθηκε: ${acc().label} · Solo/Duo: ${fmt(p.ranked.solo)}${lpTxt(p.lp?.solo)} · Flex: ${fmt(p.ranked.flex)}${lpTxt(p.lp?.flex)}${diff ? "\n" + diff : ""}`);
+    const nAdd = acc().lastAdded;
+    toast(`Ενημερώθηκε: ${acc().label}${nAdd ? ` · +${nAdd} νέα games στο ιστορικό` : ""} · Solo/Duo: ${fmt(p.ranked.solo)}${lpTxt(p.lp?.solo)} · Flex: ${fmt(p.ranked.flex)}${lpTxt(p.lp?.flex)}${diff ? "\n" + diff : ""}`);
     autoBackup();
   } catch (e) {
     st.innerHTML = `<small class="neg">Αποτυχία (${esc(e.message)}).</small>`;
@@ -647,16 +674,17 @@ function renderAnalysis() {
 }
 // Τελευταία games από το import: W/L strip + λίστα (το τρέχον queue πρώτο, αλλιώς όλα)
 function renderRecent() {
-  const box = $("recent"), all = acc().profile?.matches || [];
+  const a = acc(), all = a.games?.length ? a.games : a.profile?.matches || [], box = $("recent");
   if (!all.length) { box.innerHTML = `<p class="empty">Δεν υπάρχουν games ακόμα. Κάνε import.</p>`; return; }
   const re = S.q === "flex" ? /flex/i : /solo/i;
-  const inQ = all.filter(m => re.test(m.queue || ""));
-  const list = inQ.length ? inQ : all;
+  const inQAll = all.filter(m => re.test(m.queue || ""));
+  const inQ = inQAll.slice(0, 20);
+  const list = inQ.length ? inQ : all.slice(0, 20);
   const cls = { win: "w", loss: "l", remake: "r" }, ch = { win: "W", loss: "L", remake: "–" };
   const real = list.filter(m => m.result !== "remake"), wn = real.filter(m => m.result === "win").length;
   box.innerHTML = `
     <div class="strip" title="Νεότερο αριστερά">${list.map(m => `<i class="${cls[m.result]}">${ch[m.result]}</i>`).join("")}</div>
-    <p><small>${inQ.length ? QUEUE_LABELS[S.q] : "Όλα τα queues"} · ${wn}W / ${real.length - wn}L</small></p>
+    <p><small>${inQ.length ? QUEUE_LABELS[S.q] : "Όλα τα queues"} · τελευταία ${list.length}: ${wn}W / ${real.length - wn}L${inQAll.length > list.length ? ` · ${inQAll.length} games στο ιστορικό` : ""}</small></p>
     <div class="games">${list.map(m => `
       <div class="g g-${m.result}"><span class="c">${esc(m.champion)}<small>${kdaTxt(m.kda)}${m.csMin != null ? ` · ${m.csMin} cs/m` : ""}</small></span>
       <small>${inQ.length ? "" : esc(m.queue)}</small>
@@ -718,6 +746,23 @@ function scheduleProb(remain, wr, N) {
   clearTimeout(probT);
   probT = setTimeout(() => { $("simProb").textContent = Math.round(reachProb(S.cur, S.tgt, wr, N) * 100) + "%"; }, 120);
 }
+// Πίνακας «Wins ανά winrate»: πιθανότητα να πιάσεις τον στόχο σε N games με shields και πτώση tier (Monte Carlo).
+// Τρέχει μόνο όταν ο πίνακας είναι ανοιχτός, εκτός του click, και μόνο αν άλλαξαν οι παράμετροι.
+var tblProbKey = "", tblProbT;
+function fillTableProbs() {
+  if (!$("dTable").open) return;
+  const N = Math.max(1, Math.floor(+$("simN").value) || 20);
+  $("tblProbH").textContent = `Πιθανότητα σε ${N}`;
+  const key = [S.cur, S.tgt, N, S.gain, S.loss, S.shield, S.landing].join();
+  if (key === tblProbKey) return;
+  tblProbKey = key;
+  clearTimeout(tblProbT);
+  tblProbT = setTimeout(() => document.querySelectorAll("#tbl td.tp").forEach(td => {
+    td.textContent = S.tgt <= S.cur ? "100%" : Math.round(reachProb(S.cur, S.tgt, +td.dataset.wr / 100, N, 800) * 100) + "%";
+  }), 60);
+}
+$("dTable").addEventListener("toggle", fillTableProbs);
+$("simN").addEventListener("change", () => { tblProbKey = ""; fillTableProbs(); });
 function simWr() {
   const v = $("simWr").value;
   if (v !== "") return Math.min(100, Math.max(0, +v)) / 100;

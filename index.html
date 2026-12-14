@@ -39,7 +39,7 @@
       <small id="shieldInfo"></small>
     </div>
     <div class="kpi main">
-      <span class="lbl">Wins για τον στόχο <span class="wr-seg" role="group" aria-label="WR για τον υπολογισμό"><button data-wr="season">σεζόν</button><button data-wr="recent">πρόσφατα</button><button data-wr="50">50%</button><button data-wr="55">55%</button></span></span>
+      <span class="lbl">Wins για τον στόχο <span class="wr-seg" role="group" aria-label="WR για τον υπολογισμό"><button data-wr="season">σεζόν</button><button data-wr="recent">πρόσφατα</button><button data-wr="50">50%</button><button data-wr="55">55%</button><button data-wr="custom" title="Δικό σου WR για «τι αν»">άλλο</button><input id="wrCustom" type="number" min="1" max="99" step="0.5" aria-label="Δικό σου WR %" hidden></span></span>
       <div class="val xl" id="heroWins">-</div>
       <small id="heroWinsSub"></small>
     </div>
@@ -110,6 +110,11 @@
     <div id="pool"></div>
   </section>
 
+  <section class="card" id="habCard">
+    <div class="card-head"><h2>Συνήθειες & duo</h2><small>πότε και με ποιους κερδίζεις</small></div>
+    <div id="habits"></div>
+  </section>
+
   <section class="card" id="progCard">
     <div class="card-head"><h2>Πρόοδος (από τα imports)</h2></div>
     <div id="progress"></div>
@@ -133,10 +138,10 @@
   <details class="card" id="dTable">
     <summary>Wins που χρειάζεσαι ανά winrate</summary>
     <table class="num">
-      <thead><tr><th>Winrate</th><th>LP/game</th><th>Games</th><th>Wins</th><th>Losses</th></tr></thead>
+      <thead><tr><th>Winrate</th><th>LP/game</th><th>Games</th><th>Wins</th><th>Losses</th><th id="tblProbH" title="Με demotion shields και πτώση tier (Monte Carlo). Το N αλλάζει στην Προσομοίωση">Πιθανότητα σε N</th></tr></thead>
       <tbody id="tbl"></tbody>
     </table>
-    <p><small>100 LP ανά division, χωρίς promo series. Ο πίνακας δεν περιλαμβάνει τα demotion shields. Master+ = συνεχόμενα LP πάνω από 2800.</small></p>
+    <p><small>100 LP ανά division, χωρίς promo series. Games/wins/losses είναι ο μέσος δρόμος με σταθερά LP. Η «Πιθανότητα σε N» προσομοιώνει και τα demotion shields και την πτώση tier (N από την Προσομοίωση). Master+ = συνεχόμενα LP πάνω από 2800 (τα όρια GM/Challenger ορίζονται στις Ρυθμίσεις).</small></p>
   </details>
 
   <details class="card" id="dHist">
@@ -221,6 +226,12 @@
     <label>Division <select id="tgtDiv"></select></label>
     <label>LP <input id="tgtLp" type="number" min="0" value="0"></label>
   </div>
+  <h3>Master / Grandmaster / Challenger</h3>
+  <div class="row">
+    <label>Grandmaster από (LP) <input id="apexGm" type="number" min="0" placeholder="π.χ. 200"></label>
+    <label>Challenger από (LP) <input id="apexCh" type="number" min="0" placeholder="π.χ. 500"></label>
+  </div>
+  <p><small>LP πάνω από το Master. Τα όρια αλλάζουν ανά region και καθημερινά, οπότε δες τα στο ladder. Κενό = όλα «Master+».</small></p>
   <h3>LP ανά game</h3>
   <div class="row">
     <label>LP ανά Win <input id="gain" type="number" min="1" value="20"></label>
@@ -258,5 +269,6 @@
 <script src="summoners.js"></script>
 <script src="compare.js"></script>
 <script src="progress.js"></script>
+<script src="habits.js"></script>
 </body>
 </html>
